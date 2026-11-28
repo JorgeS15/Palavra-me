@@ -25,14 +25,19 @@ Das sugestões do Reddit: os leitores de e-books e o Anki.
   responder a eles (além do menu de seleção e do "Partilhar"), e aparece na
   lista de dicionários desses leitores. A leitura do pedido está em
   `PedidoDeTexto`, testada na JVM.
-- **Exportar para Anki**, em Definições, As minhas palavras. Um ficheiro de
-  texto que o Anki e o AnkiDroid importam sozinhos (Ficheiro, Importar), no
-  baralho "Palavra-me": a palavra na frente; no verso a classe, o teu
-  significado, até três significados, a frase e o livro. Etiquetas por livro
-  (`livro::Os_Maias`) e `ingles`. Cada palavra tem um GUID fixo, por isso
+- **Exportar para Anki**, em Definições, As minhas palavras. Um pacote
+  `.apkg` que o AnkiDroid abre com um toque (e o Anki em Ficheiro, Importar),
+  no baralho "Palavra-me", com um tipo de nota próprio, "Palavra-me", com o
+  aspeto da app. Dois cartões por palavra: **palavra → significado** (no verso
+  a classe, o teu significado, até três significados, a frase e o livro) e
+  **significado → palavra**, em que se escreve a palavra e o Anki mostra as
+  diferenças, como a revisão a escrever da app; aí a palavra vem tapada nas
+  definições. Etiquetas por livro (`livro::Os_Maias`) e `ingles`. O GUID de
+  cada palavra e os ids do tipo de nota e do baralho são fixos, por isso
   exportar outra vez atualiza as notas sem as repetir nem perder o progresso
   do Anki. Ficam de fora as palavras sem significado nenhum. Sem rede, como a
-  cópia de segurança.
+  cópia de segurança. O conteúdo da coleção (esquema 11 do Anki) é montado em
+  funções puras, testadas na JVM (`AnkiTest`).
 
 ## [app v1.30.0] - 2026-11-24 (versionCode 37)
 

@@ -39,7 +39,7 @@ val NOVIDADES: Map<Int, Novidades> = mapOf(
     39 to Novidades(          // 1.31.0 (o 38 é a 1.30.1)
         itens = listOf(
             "No ReadEra e noutros leitores, a Palavra-me aparece em \"procurar no dicionário\".",
-            "Exporta as tuas palavras para o Anki, com o significado, a frase e o livro. Em Definições, As minhas palavras.",
+            "Exporta as tuas palavras para o Anki: um cartão para te lembrares do significado e outro para escreveres a palavra, com a frase e o livro. Em Definições, As minhas palavras.",
         ),
     ),
     37 to Novidades(          // 1.30.0 (junta a 1.22 e a 1.23, que não saíram)

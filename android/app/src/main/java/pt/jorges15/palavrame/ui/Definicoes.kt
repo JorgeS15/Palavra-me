@@ -108,10 +108,10 @@ fun EcraDefinicoes(
         }
     }
 
-    // Exportar para o Anki (1.31): um ficheiro de texto que o Anki importa
-    // sozinho. Ver `data/Anki.kt`.
+    // Exportar para o Anki (1.31): um pacote .apkg que o Anki e o AnkiDroid abrem
+    // sozinhos. Ver `data/Anki.kt`.
     val exportadorAnki = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/plain")
+        ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { destino ->
         if (destino == null) return@rememberLauncherForActivityResult
         ambito.launch {
@@ -119,7 +119,7 @@ fun EcraDefinicoes(
             mensagemBackup = when (val r = Anki.exportar(context, destino, palavras, app::dicionario)) {
                 is Backup.Resultado.Feito -> buildString {
                     append(if (r.novas == 1) "Exportada 1 palavra" else "Exportadas ${r.novas} palavras")
-                    append(" para o Anki. No Anki: Ficheiro, Importar.")
+                    append(" para o Anki. Abre o ficheiro com o AnkiDroid, ou no Anki: Ficheiro, Importar.")
                     if (r.repetidas > 0) {
                         append(
                             if (r.repetidas == 1) " 1 ficou de fora, por não ter significado."
