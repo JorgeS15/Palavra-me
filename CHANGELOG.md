@@ -12,6 +12,33 @@ nova sobe o MINOR.
 Nota: no esquema do `dicionario.db`, uma subida de MINOR pode trazer
 alterações incompatíveis enquanto o pipeline estiver antes da 1.0.0.
 
+## [app v1.31.0] - 2026-11-25 (versionCode 39)
+
+Das sugestões do Reddit: os leitores de e-books e o Anki.
+
+### Added
+
+- **A Palavra-me no "procurar no dicionário" dos leitores.** O ReadEra, o
+  Moon+ Reader, o FBReader e outros chamam a app de dicionário pelos pedidos
+  do ColorDict (`colordict.intent.action.SEARCH`) e do Aard 2
+  (`aard2.lookup`), ou pela pesquisa do Android (`SEARCH`). A app passa a
+  responder a eles (além do menu de seleção e do "Partilhar"), e aparece na
+  lista de dicionários desses leitores. A leitura do pedido está em
+  `PedidoDeTexto`, testada na JVM.
+- **Exportar para Anki**, em Definições, As minhas palavras. Um pacote
+  `.apkg` que o AnkiDroid abre com um toque (e o Anki em Ficheiro, Importar),
+  no baralho "Palavra-me", com um tipo de nota próprio, "Palavra-me", com o
+  aspeto da app. Dois cartões por palavra: **palavra → significado** (no verso
+  a classe, o teu significado, até três significados, a frase e o livro) e
+  **significado → palavra**, em que se escreve a palavra e o Anki mostra as
+  diferenças, como a revisão a escrever da app; aí a palavra vem tapada nas
+  definições. Etiquetas por livro (`livro::Os_Maias`) e `ingles`. O GUID de
+  cada palavra e os ids do tipo de nota e do baralho são fixos, por isso
+  exportar outra vez atualiza as notas sem as repetir nem perder o progresso
+  do Anki. Ficam de fora as palavras sem significado nenhum. Sem rede, como a
+  cópia de segurança. O conteúdo da coleção (esquema 11 do Anki) é montado em
+  funções puras, testadas na JVM (`AnkiTest`).
+
 ## [app v1.30.0] - 2026-11-24 (versionCode 37)
 
 A versão publicada a seguir à 1.21.1. Junta a 1.22 (os livros) e a 1.23 (o
@@ -63,6 +90,11 @@ Em resumo, para quem vem da 1.21:
 - O tutorial "Como funciona" passa a cinco ecrãs: o primeiro fala do PT/EN,
   e há um novo, "Falta um sentido?", sobre o "Corrigir ou acrescentar". A
   nota de novidades da 1.30 leva a ele.
+- **Importar uma cópia junta os livros em vez de os saltar.** Um livro que
+  já existia no telemóvel (por exemplo, criado ao registar uma palavra dele
+  antes de importar) ganha da cópia o autor, as páginas, a nota e as
+  leituras com as datas que lhe faltam, sem repetir as que já tem. O livro
+  em curso da cópia passa a valer quando o telemóvel não tem nenhum.
 - **O mínimo de 3 palavras para jogar conta-se por língua.** Antes contava
   as línguas juntas: com 3 portuguesas, a primeira palavra inglesa entrava
   logo no jogo, nos lembretes e no "Rever". Agora o inglês só começa à

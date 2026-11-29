@@ -56,6 +56,10 @@ sequer de a copiar.
 - **Corrigir ou acrescentar um significado**, por baixo das definições:
   fica para ti, e podes submetê-lo ao dicionário num email preparado pela
   app, logo ou mais tarde.
+- **No teu leitor de e-books** — no ReadEra, no Moon+ Reader e noutros,
+  a Palavra-me aparece em "procurar no dicionário".
+- **Para o Anki** — exporta as palavras num pacote `.apkg`, com dois cartões
+  por palavra (o significado, e escrever a palavra), a frase e o livro.
 - **A tua coleção é tua** — exporta-a e importa-a num ficheiro, quando
   quiseres.
 - **Tudo offline**, sempre.
