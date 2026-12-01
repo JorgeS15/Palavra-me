@@ -1,5 +1,7 @@
 package pt.jorges15.palavrame.ui
 
+import pt.jorges15.palavrame.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,12 +156,12 @@ fun FolhaRegistar(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column {
-                Overline(if (existente == null) "Registar" else "Editar", cor = Cores.accentInk)
+                Overline(stringResource(if (existente == null) R.string.ent_registar else R.string.ent_editar), cor = Cores.accentInk)
                 Spacer(Modifier.height(4.dp))
                 Text(lemma, style = Estilo.lemaFolha, color = Cores.ink)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Só a palavra é obrigatória. O resto ajuda-te a lembrar.",
+                    stringResource(R.string.reg_so_palavra),
                     style = Estilo.ajuda,
                     color = Cores.ink2,
                 )
@@ -170,13 +172,12 @@ fun FolhaRegistar(
             if (pedirSignificado) {
                 Column {
                     CampoFormulario(
-                        "Significado", significado, { significado = it },
+                        stringResource(R.string.reg_significado), significado, { significado = it },
                         linhas = 2, borda = Cores.accent,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Esta palavra não tem definição no dicionário. "
-                            + "Escreve o que ela quer dizer, se souberes.",
+                        stringResource(R.string.reg_sem_definicao),
                         style = Estilo.ajuda,
                         color = Cores.ink2,
                     )
@@ -184,7 +185,7 @@ fun FolhaRegistar(
             }
 
             Column {
-                Text("Livro", style = Estilo.rotulo, color = Cores.ink2)
+                Text(stringResource(R.string.reg_livro), style = Estilo.rotulo, color = Cores.ink2)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -207,7 +208,7 @@ fun FolhaRegistar(
                         )
                     }
                     ChipLivro(
-                        "Sem livro",
+                        stringResource(R.string.col_sem_livro),
                         cor = Cores.ink3,
                         ativo = !escreverOutro && livro.isBlank(),
                         aoTocar = {
@@ -218,7 +219,7 @@ fun FolhaRegistar(
                         },
                     )
                     ChipLivro(
-                        "+ Outro",
+                        stringResource(R.string.reg_outro),
                         cor = null,
                         ativo = escreverOutro,
                         aoTocar = {
@@ -233,13 +234,13 @@ fun FolhaRegistar(
                     Spacer(Modifier.height(10.dp))
                     CampoFormulario(
                         null, livro, { mudarLivro(it) },
-                        placeholder = "Título do livro",
+                        placeholder = stringResource(R.string.reg_titulo_livro),
                         capitalizacao = KeyboardCapitalization.Words,
                     )
                 }
             }
 
-            // "Estou a ler este livro": a forma de chegar ao Registar com um
+            // stringResource(R.string.reg_estou_a_ler): a forma de chegar ao Registar com um
             // toque, para as palavras seguintes. Só para um livro escolhido
             // que ainda não é o que se está a ler.
             val tituloEscolhido = livro.trim()
@@ -265,12 +266,12 @@ fun FolhaRegistar(
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Estou a ler este livro",
+                            stringResource(R.string.reg_estou_a_ler),
                             style = Estilo.controlo.copy(fontSize = 15.sp),
                             color = Cores.ink,
                         )
                         Text(
-                            "Vem já escolhido nas próximas palavras, mesmo que registes de outro.",
+                            stringResource(R.string.reg_vem_escolhido),
                             style = Estilo.ajuda,
                             color = Cores.ink2,
                         )
@@ -280,23 +281,23 @@ fun FolhaRegistar(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CampoFormulario(
-                    "Autor", autor, { autor = it },
+                    stringResource(R.string.liv_campo_autor), autor, { autor = it },
                     modifier = Modifier.weight(1f),
                     capitalizacao = KeyboardCapitalization.Words,
                 )
                 CampoFormulario(
-                    "Página", pagina,
+                    stringResource(R.string.liv_campo_pagina), pagina,
                     { novo -> pagina = novo.filter { it.isDigit() }.take(5) },
                     modifier = Modifier.width(86.dp),
                     numerico = true,
                 )
             }
             CampoFormulario(
-                "A frase onde a encontraste", frase, { frase = it },
+                stringResource(R.string.reg_frase), frase, { frase = it },
                 linhas = 3, italico = true,
             )
 
-            CampoFormulario("Nota", nota, { nota = it }, placeholder = "Para ti")
+            CampoFormulario(stringResource(R.string.liv_campo_nota), nota, { nota = it }, placeholder = stringResource(R.string.reg_para_ti))
 
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -307,9 +308,9 @@ fun FolhaRegistar(
                     onClick = aoCancelar,
                     modifier = Modifier.weight(1f).height(52.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                ) { Text("Cancelar", style = Estilo.botao) }
+                ) { Text(stringResource(R.string.comum_cancelar), style = Estilo.botao) }
                 BotaoPrincipal(
-                    "Guardar",
+                    stringResource(R.string.comum_guardar),
                     aoTocar = {
                         if (marcarEmCurso && livro.isNotBlank()) aoMarcarEmCurso?.invoke(livro.trim())
                         aoGuardar(

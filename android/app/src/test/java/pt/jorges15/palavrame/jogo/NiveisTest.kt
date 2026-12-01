@@ -8,10 +8,11 @@ class NiveisTest {
 
     @Test
     fun `o nivel vem dos acertos`() {
-        assertEquals("Nível 1 · Folheador", Niveis.para(0).rotulo)
+        assertEquals(1, Niveis.para(0).numero)
+        assertEquals("Folheador", pt.jorges15.palavrame.TextosDeTeste.pt.s(Niveis.para(0).nome))
         assertEquals(1, Niveis.para(9).numero)
         assertEquals(2, Niveis.para(10).numero)
-        assertEquals("Nível 3 · Leitor atento", Niveis.para(37).rotulo)
+        assertEquals("Attentive reader", pt.jorges15.palavrame.TextosDeTeste.en.s(Niveis.para(37).nome))
         assertEquals(7, Niveis.para(5000).numero)
     }
 
@@ -24,7 +25,7 @@ class NiveisTest {
 
     @Test
     fun `so se sobe ao passar a meta`() {
-        assertEquals("Bibliófilo", Niveis.subiu(49, 50)!!.nome)
+        assertEquals(4, Niveis.subiu(49, 50)!!.numero)
         assertNull(Niveis.subiu(50, 51))
         assertNull(Niveis.subiu(12, 12))   // uma resposta errada não mexe
     }

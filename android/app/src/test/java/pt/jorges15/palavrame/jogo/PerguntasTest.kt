@@ -349,9 +349,11 @@ class PerguntasTest {
 
     @Test
     fun `a pista da a primeira letra e as letras`() {
-        assertEquals("Começa por \"l\", 8 letras", Perguntas.pista("lacónico"))
-        assertEquals("Começa por \"g\", 11 letras", Perguntas.pista("guarda-chuva"))
-        assertEquals("Começa por \"a\", 1 letra", Perguntas.pista("a"))
+        val txPt = pt.jorges15.palavrame.TextosDeTeste.pt
+        assertEquals("Começa por \"l\", 8 letras", Perguntas.pista(txPt, "lacónico"))
+        assertEquals("Começa por \"g\", 11 letras", Perguntas.pista(txPt, "guarda-chuva"))
+        assertEquals("Começa por \"a\", 1 letra", Perguntas.pista(txPt, "a"))
+        assertEquals("Starts with \"l\", 8 letters", Perguntas.pista(pt.jorges15.palavrame.TextosDeTeste.en, "lacónico"))
     }
 
     @Test

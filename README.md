@@ -56,6 +56,8 @@ sequer de a copiar.
   por palavra (o significado, e escrever a palavra), a frase e o livro.
 - **A tua coleção é tua** — exporta-a e importa-a num ficheiro, quando
   quiseres.
+- **Em português ou em inglês** — a app segue a língua do telemóvel, e
+  muda-se em Definições.
 - **Tudo offline**, sempre.
 
 ## Onde vem o dicionário

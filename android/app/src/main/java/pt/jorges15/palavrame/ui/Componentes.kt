@@ -1,5 +1,7 @@
 package pt.jorges15.palavrame.ui
 
+import pt.jorges15.palavrame.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -294,7 +296,7 @@ fun CampoPesquisa(
     aoProcurar: () -> Unit,
     aoLimpar: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Procurar uma palavra",
+    placeholder: String = stringResource(R.string.comp_procurar),
     altura: Dp = 58.dp,
     raio: Dp = 18.dp,
     estilo: TextStyle = Estilo.pesquisa,
@@ -338,7 +340,7 @@ fun CampoPesquisa(
                 }
                 if (texto.isNotEmpty()) {
                     IconButton(onClick = aoLimpar, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Rounded.Close, "Limpar", tint = Cores.ink2)
+                        Icon(Icons.Rounded.Close, stringResource(R.string.comp_limpar), tint = Cores.ink2)
                     }
                 } else {
                     Spacer(Modifier.width(if (fim != null) 6.dp else 14.dp))
@@ -570,7 +572,7 @@ fun BarraVoltar(
     aoVoltar: () -> Unit,
     modifier: Modifier = Modifier,
     icone: ImageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-    descricao: String = "Voltar",
+    descricao: String = stringResource(R.string.comp_voltar),
     centro: (@Composable () -> Unit)? = null,
     direita: (@Composable () -> Unit)? = null,
 ) {

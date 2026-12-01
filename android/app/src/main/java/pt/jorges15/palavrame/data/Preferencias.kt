@@ -1,6 +1,8 @@
 package pt.jorges15.palavrame.data
 
 import android.content.Context
+import androidx.annotation.StringRes
+import pt.jorges15.palavrame.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -283,12 +285,12 @@ fun marcoDeAvaliacao(total: Int, jaPedido: Int): Int? {
  * claro. Forçar é uma escolha legítima, não um capricho.
  */
 /** As paletas de cores (os valores estão em `ui/theme/Paletas.kt`). */
-enum class PaletaId(val nome: String) {
-    PAPEL("Papel"),
-    BRANCO("Branco"),
-    CADERNO("Caderno"),
-    SALVIA("Sálvia"),
-    LACRE("Lacre"),
+enum class PaletaId(@StringRes val nome: Int) {
+    PAPEL(R.string.paleta_papel),
+    BRANCO(R.string.paleta_branco),
+    CADERNO(R.string.paleta_caderno),
+    SALVIA(R.string.paleta_salvia),
+    LACRE(R.string.paleta_lacre),
 }
 
 /**
@@ -296,15 +298,15 @@ enum class PaletaId(val nome: String) {
  * "interface" a dos controlos. Na Literata são duas (Literata e Instrument
  * Sans); nas outras, a mesma família faz as duas coisas.
  */
-enum class LetraId(val nome: String, val descricao: String) {
-    LITERATA("Literata", "Serifa, para leitura longa"),
-    FIGTREE("Figtree", "Sem serifa, limpa e atual"),
-    ATKINSON("Atkinson Hyperlegible", "Feita para máxima legibilidade"),
-    SISTEMA("Do telemóvel", "A letra do sistema"),
+enum class LetraId(@StringRes val nome: Int, @StringRes val descricao: Int) {
+    LITERATA(R.string.letra_literata, R.string.letra_literata_desc),
+    FIGTREE(R.string.letra_figtree, R.string.letra_figtree_desc),
+    ATKINSON(R.string.letra_atkinson, R.string.letra_atkinson_desc),
+    SISTEMA(R.string.letra_sistema, R.string.letra_sistema_desc),
 }
 
-enum class Tema(val etiqueta: String) {
-    SISTEMA("Como o telemóvel"),
-    CLARO("Claro"),
-    ESCURO("Escuro"),
+enum class Tema(@StringRes val etiqueta: Int) {
+    SISTEMA(R.string.tema_sistema),
+    CLARO(R.string.tema_claro),
+    ESCURO(R.string.tema_escuro),
 }

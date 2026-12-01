@@ -65,7 +65,7 @@ sealed interface EstadoJogo {
          */
         val podeSeguir: Boolean = false,
         /** O texto do botão de seguir: "Palavra seguinte" ou, depois de um lembrete, "Rever mais". */
-        val rotuloSeguir: String = "Palavra seguinte",
+        @androidx.annotation.StringRes val rotuloSeguir: Int = pt.jorges15.palavrame.R.string.jogo_seguinte,
         /**
          * "Feito" é o botão grande e seguir fica discreto. Na pergunta do
          * lembrete: quem veio da notificação veio por uma palavra, e o normal
@@ -363,7 +363,8 @@ class JogoViewModel(
                 sequencia = resultado.avanco.pontuacao.sequencia,
                 subiuDeNivel = resultado.subiuDeNivel,
                 podeSeguir = podeSeguir,
-                rotuloSeguir = if (manual || treinoLivre) "Palavra seguinte" else "Rever mais",
+                rotuloSeguir = if (manual || treinoLivre) pt.jorges15.palavrame.R.string.jogo_seguinte
+                    else pt.jorges15.palavrame.R.string.jogo_rever_mais,
                 feitoEmDestaque = !manual && !treinoLivre,
                 restamHoje = if (podeSeguir && !treinoLivre) restantes else null,
             )

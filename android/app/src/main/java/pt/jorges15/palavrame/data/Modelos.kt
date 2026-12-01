@@ -1,21 +1,48 @@
 package pt.jorges15.palavrame.data
 
 /**
- * Rótulo em português, acentuado, para uma classe gramatical que a base guarda
- * por slug sem acento ("nome proprio", "adverbio", "preposicao"...). É uma app
- * de português: o que aparece no ecrã leva os acentos, ainda que o slug interno
- * não os tenha. As que já estão certas (substantivo, adjetivo, verbo...) passam
- * sem mudança.
+ * O nome de uma classe gramatical, que a base guarda por slug em português sem
+ * acento ("nome proprio", "adverbio", "substantivo"...), nos dois
+ * dicionários. Em português leva os acentos que o slug não tem; com a app em
+ * inglês (`linguaDaApp` = "en", 1.32), vai em inglês. Uma classe desconhecida
+ * passa como está.
  */
-fun rotuloPos(pos: String): String = when (pos) {
-    "nome proprio" -> "nome próprio"
-    "adverbio" -> "advérbio"
-    "preposicao" -> "preposição"
-    "conjuncao" -> "conjunção"
-    "interjeicao" -> "interjeição"
-    "locucao" -> "locução"
-    else -> pos
-}
+fun rotuloPos(pos: String, linguaDaApp: String = Lingua.PT): String =
+    if (linguaDaApp == Lingua.EN) POS_EN[pos] ?: pos
+    else when (pos) {
+        "nome proprio" -> "nome próprio"
+        "adverbio" -> "advérbio"
+        "preposicao" -> "preposição"
+        "conjuncao" -> "conjunção"
+        "interjeicao" -> "interjeição"
+        "locucao" -> "locução"
+        else -> pos
+    }
+
+private val POS_EN = mapOf(
+    "substantivo" to "noun",
+    "nome proprio" to "proper noun",
+    "verbo" to "verb",
+    "adjetivo" to "adjective",
+    "adverbio" to "adverb",
+    "pronome" to "pronoun",
+    "preposicao" to "preposition",
+    "conjuncao" to "conjunction",
+    "interjeicao" to "interjection",
+    "locucao" to "phrase",
+    "artigo" to "article",
+    "numeral" to "numeral",
+    "prefixo" to "prefix",
+    "sufixo" to "suffix",
+    "contracao" to "contraction",
+    "particula" to "particle",
+    "abreviatura" to "abbreviation",
+    "sigla" to "acronym",
+    "simbolo" to "symbol",
+    "expressao" to "expression",
+    "particípio" to "participle",
+    "participio" to "participle",
+)
 
 /** Um candidato devolvido pela pesquisa. "cantada" pode ser mais do que um. */
 data class Candidato(

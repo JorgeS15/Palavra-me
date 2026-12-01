@@ -1,7 +1,10 @@
 package pt.jorges15.palavrame
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
@@ -58,6 +61,20 @@ import pt.jorges15.palavrame.ui.theme.TemaPalavrame
 private enum class Ecra { PESQUISA, COLECAO, LIVROS, DEFINICOES, LICENCAS, JOGO }
 
 class MainActivity : ComponentActivity() {
+
+    // A língua escolhida em Definições, antes do Android 13 (ver `LinguaDaApp`).
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LinguaDaApp.contexto(newBase))
+    }
+
+    // A língua muda sem recriar a atividade (o manifesto declara `locale`), e
+    // o Compose redesenha os textos. Antes do Android 13 a língua escolhida é
+    // aplicada à mão no `attachBaseContext`, e uma mudança da língua do
+    // telemóvel desfazia-a: aí continua a recriar-se.
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (android.os.Build.VERSION.SDK_INT < 33) recreate()
+    }
 
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -217,15 +234,13 @@ class MainActivity : ComponentActivity() {
                         containerColor = Cores.card,
                         title = {
                             Text(
-                                "O dicionário não foi atualizado",
+                                stringResource(R.string.inst_nao_atualizado),
                                 style = Estilo.grupoTitulo, color = Cores.ink,
                             )
                         },
                         text = {
                             Text(
-                                "$motivo\n\nContinuas a usar o dicionário que já tinhas, e as "
-                                    + "tuas palavras estão todas aqui. A app volta a tentar "
-                                    + "da próxima vez que a abrires.",
+                                stringResource(R.string.inst_nao_atualizado_texto, motivo),
                                 style = Estilo.texto, color = Cores.ink2,
                             )
                         },
@@ -233,7 +248,7 @@ class MainActivity : ComponentActivity() {
                             TextButton(
                                 onClick = { falhaDaAtualizacao = null },
                                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-                            ) { Text("Continuar", style = Estilo.controloForte) }
+                            ) { Text(stringResource(R.string.comum_continuar), style = Estilo.controloForte) }
                         },
                     )
                 }
@@ -437,13 +452,13 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Os três destinos da barra de baixo. */
-private data class Destino(val ecra: Ecra, val rotulo: String, val icone: ImageVector)
+private data class Destino(val ecra: Ecra, @StringRes val rotulo: Int, val icone: ImageVector)
 
 private val DESTINOS = listOf(
-    Destino(Ecra.PESQUISA, "Procurar", Icons.Rounded.Search),
-    Destino(Ecra.COLECAO, "Coleção", Icons.Rounded.Bookmarks),
-    Destino(Ecra.LIVROS, "Livros", Icons.Rounded.AutoStories),
-    Destino(Ecra.DEFINICOES, "Definições", Icons.Rounded.Tune),
+    Destino(Ecra.PESQUISA, R.string.nav_procurar, Icons.Rounded.Search),
+    Destino(Ecra.COLECAO, R.string.nav_colecao, Icons.Rounded.Bookmarks),
+    Destino(Ecra.LIVROS, R.string.nav_livros, Icons.Rounded.AutoStories),
+    Destino(Ecra.DEFINICOES, R.string.nav_definicoes, Icons.Rounded.Tune),
 )
 
 /**
@@ -468,7 +483,7 @@ private fun BarraNavegacao(atual: Ecra, aoEscolher: (Ecra) -> Unit) {
                 icon = { Icon(d.icone, null) },
                 label = {
                     Text(
-                        d.rotulo,
+                        stringResource(d.rotulo),
                         style = Estilo.meta.copy(
                             fontSize = 12.sp,
                             fontWeight = if (ativo) FontWeight.Bold else FontWeight.Medium,
@@ -562,7 +577,7 @@ private fun EcraInstalarDicionario(
                 // Importar o inglês não chega para arrancar: falta o português.
                 is ResultadoImportacao.Feito ->
                     if (app.dicionario != null) { aCopiar = false; aoFicarPronto() }
-                    else { aCopiar = false; erro = "Esse é o dicionário de inglês. Falta o de português." }
+                    else { aCopiar = false; erro = app.getString(R.string.inst_so_ingles) }
                 is ResultadoImportacao.Erro -> { aCopiar = false; erro = r.motivo }
             }
         }
@@ -577,8 +592,7 @@ private fun EcraInstalarDicionario(
             Logotipo()
             Spacer(Modifier.height(12.dp))
             Text(
-                if (app.dicionario != null) "A atualizar o dicionário."
-                else "A preparar o dicionário.",
+                stringResource(if (app.dicionario != null) R.string.inst_a_atualizar else R.string.inst_a_preparar),
                 style = Estilo.corpo,
                 color = Cores.ink,
             )
@@ -588,20 +602,19 @@ private fun EcraInstalarDicionario(
                 CircularProgressIndicator(color = Cores.accent)
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    if (tamanhoMb != null)
-                        "São $tamanhoMb MB. Demora alguns segundos e só acontece uma vez."
-                    else "Demora alguns segundos e só acontece uma vez.",
+                    if (tamanhoMb != null) stringResource(R.string.inst_demora_mb, tamanhoMb)
+                    else stringResource(R.string.inst_demora),
                     style = Estilo.texto,
                     color = Cores.ink2,
                 )
             } else {
                 Text(
-                    "Se preferires, podes escolher tu o ficheiro do dicionário.",
+                    stringResource(R.string.inst_escolher_texto),
                     style = Estilo.texto,
                     color = Cores.ink2,
                 )
                 Spacer(Modifier.height(24.dp))
-                BotaoPrincipal("Escolher o ficheiro", { seletor.launch(arrayOf("*/*")) })
+                BotaoPrincipal(stringResource(R.string.inst_escolher), { seletor.launch(arrayOf("*/*")) })
                 erro?.let {
                     Spacer(Modifier.height(16.dp))
                     Text(it, style = Estilo.texto, color = Cores.err)

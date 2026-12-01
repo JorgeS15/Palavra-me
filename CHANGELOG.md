@@ -12,6 +12,39 @@ nova sobe o MINOR.
 Nota: no esquema do `dicionario.db`, uma subida de MINOR pode trazer
 alterações incompatíveis enquanto o pipeline estiver antes da 1.0.0.
 
+## [app v1.32.0] - por publicar (versionCode 40)
+
+A app em inglês.
+
+### Added
+
+- **A app em inglês.** Todos os textos (ecrãs, mensagens, lembretes,
+  tutorial, imagens de partilha, cartões do Anki) passaram para
+  `res/values/strings.xml` (inglês, a língua para quem não tem o telemóvel
+  em português) e `res/values-pt/strings.xml` (português). Por omissão segue
+  a língua do telemóvel; em Definições, Língua, escolhe-se Do telemóvel,
+  Português ou English. No Android 13+ é a "língua da app" do sistema
+  (`LocaleManager`, `locales_config.xml`), que também aparece nas definições
+  do Android; antes, guarda-se e aplica-se ao contexto (`LinguaDaApp`). O
+  pacote da loja leva as duas línguas (`bundle.language.enableSplit = false`).
+  No Android 13+ mudar de língua não recria a atividade
+  (`configChanges="locale|layoutDirection"`): o ecrã já não fica preto por
+  um instante, e o Compose redesenha os textos.
+- As datas na língua da app ("3 de março de 2026", "March 3, 2026"), as
+  classes gramaticais em inglês ("noun", "adjective") e os níveis em inglês
+  ("Page-turner" a "Living dictionary"). O tutorial em inglês usa exemplos
+  ingleses.
+- `TextosTest`: as duas línguas têm os mesmos textos e os mesmos argumentos.
+  As funções que montam frases recebem os textos (`Textos`), e os testes
+  leem os `strings.xml` (`TextosDeTeste`), em português e em inglês.
+
+### Notas
+
+- Os nomes dos dicionários não mudam: a língua da app e a do dicionário
+  (PT/EN na pesquisa) são independentes.
+- Os emails de sugestões ao dicionário continuam em português: vão para a
+  curadoria, não para quem usa a app.
+
 ## [app v1.31.0] - 2026-11-25 (versionCode 39)
 
 Das sugestões do Reddit: os leitores de e-books e o Anki.

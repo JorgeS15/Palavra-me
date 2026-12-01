@@ -86,14 +86,23 @@ object Anki {
      * Os campos de uma nota, ou null se não há nada para o verso (nem
      * definição, nem o teu significado): um cartão sem resposta não serve.
      */
-    internal fun campos(n: Nota): List<String>? {
+    /**
+     * Os textos dos cartões, na língua da app (1.32). Os nomes dos campos não
+     * mudam: são o esquema do tipo de nota, e mudá-los partia a atualização.
+     */
+    internal class Rotulos(val meuSignificado: String, val pergunta: String, val cartao1: String, val cartao2: String)
+
+    internal val PT = Rotulos("O teu significado:", "Que palavra é?", "Palavra → significado", "Significado → palavra")
+    internal val EN = Rotulos("Your meaning:", "Which word is it?", "Word → meaning", "Meaning → word")
+
+    internal fun campos(n: Nota, r: Rotulos = PT): List<String>? {
         val p = n.palavra
         val significado = p.significado?.trim()?.takeIf { it.isNotEmpty() }
         val definicoes = n.definicoes.map { it.trim() }.filter { it.isNotEmpty() }.take(MAX_DEFINICOES)
         if (significado == null && definicoes.isEmpty()) return null
 
         val pista = buildString {
-            significado?.let { append("<div class=meu><b>O teu significado:</b> ${html(tapar(it, p.lemma))}</div>") }
+            significado?.let { append("<div class=meu><b>${r.meuSignificado}</b> ${html(tapar(it, p.lemma))}</div>") }
             append(listaDe(definicoes.map { tapar(it, p.lemma) }))
         }
         return listOf(
@@ -138,9 +147,9 @@ object Anki {
      * As linhas da coleção. `agoraMs` dá os ids (as notas e os cartões só
      * precisam de ids únicos no pacote: o Anki reconhece as notas pelo GUID).
      */
-    internal fun pacote(notas: List<Nota>, agoraMs: Long): Pacote {
+    internal fun pacote(notas: List<Nota>, agoraMs: Long, r: Rotulos = PT): Pacote {
         val agora = agoraMs / 1000
-        val linhas = notas.mapNotNull { n -> campos(n)?.let { n.palavra to it } }
+        val linhas = notas.mapNotNull { n -> campos(n, r)?.let { n.palavra to it } }
         val notes = linhas.mapIndexed { i, (p, c) ->
             listOf<Any>(
                 agoraMs + i,                                    // id
@@ -181,7 +190,7 @@ object Anki {
             11,                                   // ver
             0, 0, 0,                              // dty, usn, ls
             configuracao().toString(),            // conf
-            JSONObject().put(ID_MODELO.toString(), modelo(agora)).toString(),
+            JSONObject().put(ID_MODELO.toString(), modelo(agora, r)).toString(),
             baralhos(agora).toString(),           // decks
             JSONObject().put("1", opcoesBaralho()).toString(),
             "{}",                                 // tags
@@ -218,16 +227,16 @@ object Anki {
         "{{#Livro}}<div class=livro>— {{Livro}}</div>{{/Livro}}"
 
     private const val FRENTE_1 = "<div class=conteudo><div class=palavra>{{Palavra}}</div></div>"
-    private const val VERSO_1 = "<div class=conteudo>\n<div class=palavra>{{Palavra}}</div>\n<hr id=answer>\n" +
+    private fun verso1(r: Rotulos) = "<div class=conteudo>\n<div class=palavra>{{Palavra}}</div>\n<hr id=answer>\n" +
         "$CLASSE\n" +
-        "{{#O teu significado}}<div class=meu><b>O teu significado:</b> {{O teu significado}}</div>{{/O teu significado}}\n" +
+        "{{#O teu significado}}<div class=meu><b>${r.meuSignificado}</b> {{O teu significado}}</div>{{/O teu significado}}\n" +
         "{{Definições}}\n$ORIGEM\n</div>"
 
-    private const val PERGUNTA_2 = "<div class=pergunta>Que palavra é?</div>\n$CLASSE\n{{Pista}}"
-    private const val FRENTE_2 = "{{#Pista}}<div class=conteudo>\n$PERGUNTA_2\n{{type:Palavra}}\n</div>{{/Pista}}"
-    private const val VERSO_2 = "<div class=conteudo>\n$PERGUNTA_2\n<hr id=answer>\n{{type:Palavra}}\n$ORIGEM\n</div>"
+    private fun pergunta2(r: Rotulos) = "<div class=pergunta>${r.pergunta}</div>\n$CLASSE\n{{Pista}}"
+    private fun frente2(r: Rotulos) = "{{#Pista}}<div class=conteudo>\n${pergunta2(r)}\n{{type:Palavra}}\n</div>{{/Pista}}"
+    private fun verso2(r: Rotulos) = "<div class=conteudo>\n${pergunta2(r)}\n<hr id=answer>\n{{type:Palavra}}\n$ORIGEM\n</div>"
 
-    internal fun modelo(agora: Long): JSONObject = JSONObject()
+    internal fun modelo(agora: Long, r: Rotulos = PT): JSONObject = JSONObject()
         .put("id", ID_MODELO)
         .put("name", "Palavra-me")
         .put("type", 0)
@@ -247,8 +256,8 @@ object Anki {
                 .put("font", "Arial").put("size", 20).put("media", JSONArray())
         }))
         .put("tmpls", JSONArray(listOf(
-            modeloCartao(0, "Palavra → significado", FRENTE_1, VERSO_1),
-            modeloCartao(1, "Significado → palavra", FRENTE_2, VERSO_2),
+            modeloCartao(0, r.cartao1, FRENTE_1, verso1(r)),
+            modeloCartao(1, r.cartao2, frente2(r), verso2(r)),
         )))
         // Que campos cada cartão precisa para existir: o 1.º a palavra, o 2.º a pista.
         .put("req", JSONArray(listOf(
@@ -344,17 +353,19 @@ object Anki {
         dicionarioDe: (String) -> Dicionario?,
     ): Backup.Resultado = withContext(Dispatchers.IO) {
         val colecao = File(context.cacheDir, "anki-collection.anki2")
+        // A língua da app escolhe os textos dos cartões e das classes.
+        val linguaApp = pt.jorges15.palavrame.LinguaDaApp.emUso(context)
         try {
             val notas = palavras.map { p ->
                 val d = dicionarioDe(p.lingua)
                 val e = d?.let { it.entradaPorLema(p.lemma) ?: it.procurar(p.lemma).firstOrNull()?.let { c -> it.entrada(c.lemmaId) } }
                 Nota(
                     palavra = p,
-                    classe = e?.pos?.takeIf { it.isNotBlank() && it != "desconhecido" }?.let(::rotuloPos),
+                    classe = e?.pos?.takeIf { it.isNotBlank() && it != "desconhecido" }?.let { rotuloPos(it, linguaApp) },
                     definicoes = e?.acecoes?.map { it.definicao }.orEmpty(),
                 )
             }
-            val pacote = pacote(notas, System.currentTimeMillis())
+            val pacote = pacote(notas, System.currentTimeMillis(), if (linguaApp == Lingua.EN) EN else PT)
             escreverColecao(colecao, pacote)
             context.contentResolver.openOutputStream(destino, "wt")?.use { saida ->
                 ZipOutputStream(saida).use { zip ->
@@ -365,7 +376,7 @@ object Anki {
                     zip.write("{}".toByteArray())
                     zip.closeEntry()
                 }
-            } ?: return@withContext Backup.Resultado.Erro("Não consegui escrever no ficheiro.")
+            } ?: return@withContext Backup.Resultado.Erro(context.getString(pt.jorges15.palavrame.R.string.bk_nao_escrevi))
             Backup.Resultado.Feito(pacote.notas.size, palavras.size - pacote.notas.size)
         } catch (e: Exception) {
             Backup.Resultado.Erro(e.message ?: "Falhou a exportação.")

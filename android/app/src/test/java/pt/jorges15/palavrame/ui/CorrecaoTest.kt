@@ -54,10 +54,17 @@ class CorrecaoTest {
         val p = pt.jorges15.palavrame.data.Progresso(
             pontos = 2704, sequencia = 34, ultimoDia = "2026-11-01", acertos = 241, erros = 25,
         )
+        val txPt = pt.jorges15.palavrame.TextosDeTeste.pt
+        val txEn = pt.jorges15.palavrame.TextosDeTeste.en
+        val ptPT = java.util.Locale.forLanguageTag("pt-PT")
         assertEquals(
             "2704 pontos · 266 respostas · sequência de 34 dias, até 1 de novembro",
-            resumoProgresso(p),
+            resumoProgresso(p, txPt, ptPT),
         )
-        assertEquals("0 pontos · 1 resposta", resumoProgresso(pt.jorges15.palavrame.data.Progresso(acertos = 1)))
+        assertEquals("0 pontos · 1 resposta", resumoProgresso(pt.jorges15.palavrame.data.Progresso(acertos = 1), txPt, ptPT))
+        assertEquals(
+            "2704 points · 266 answers · 34-day streak, until November 1",
+            resumoProgresso(p, txEn, java.util.Locale.ENGLISH),
+        )
     }
 }

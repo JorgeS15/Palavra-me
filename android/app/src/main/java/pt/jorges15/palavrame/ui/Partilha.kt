@@ -1,5 +1,7 @@
 package pt.jorges15.palavrame.ui
 
+import androidx.compose.ui.res.stringResource
+import pt.jorges15.palavrame.R
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -89,7 +91,12 @@ data class DadosPartilha(
 )
 
 /** Junta a entrada do dicionário (se houver) com o registo da coleção (se houver). */
-fun dadosPartilha(entrada: Entrada?, guardada: PalavraGuardada?): DadosPartilha? {
+fun dadosPartilha(
+    entrada: Entrada?,
+    guardada: PalavraGuardada?,
+    tx: pt.jorges15.palavrame.Textos,
+    linguaDaApp: String,
+): DadosPartilha? {
     val lemma = entrada?.lemma ?: guardada?.lemma ?: return null
     // As aceções da classe principal, que é a que o cartão mostra: com a
     // classe por aceção (1.21), as duas primeiras podiam ser de classes
@@ -107,11 +114,11 @@ fun dadosPartilha(entrada: Entrada?, guardada: PalavraGuardada?): DadosPartilha?
     }.orEmpty().ifEmpty {
         val sinonimos = entrada?.relacionadas.orEmpty().filter { it.relacao == "sinonimo" }
         if (sinonimos.isEmpty()) emptyList()
-        else listOf("O mesmo que " + sinonimos.take(4).joinToString(", ") { it.lemma } + ".")
+        else listOf(tx.s(R.string.par_o_mesmo_que, sinonimos.take(4).joinToString(", ") { it.lemma }))
     }
     return DadosPartilha(
         lemma = lemma,
-        classe = entrada?.pos?.takeIf { it.isNotBlank() && it != "desconhecido" }?.let(::rotuloPos),
+        classe = entrada?.pos?.takeIf { it.isNotBlank() && it != "desconhecido" }?.let { rotuloPos(it, linguaDaApp) },
         acecoes = acecoes,
         meuSignificado = guardada?.significado?.trim()?.takeIf { it.isNotEmpty() },
         livro = guardada?.livro?.trim()?.takeIf { it.isNotEmpty() },
@@ -121,7 +128,9 @@ fun dadosPartilha(entrada: Entrada?, guardada: PalavraGuardada?): DadosPartilha?
     )
 }
 
-enum class FormatoPartilha(val rotulo: String) { STORIES("Stories"), PUBLICACAO("Publicação") }
+enum class FormatoPartilha(@androidx.annotation.StringRes val rotulo: Int) {
+    STORIES(R.string.par_stories), PUBLICACAO(R.string.par_publicacao)
+}
 
 // --- medidas e cores (do handoff) ---------------------------------------------
 
@@ -305,7 +314,7 @@ private fun Significado(dados: DadosPartilha, m: Medidas, c: CoresCartao, temLiv
     val meu = dados.meuSignificado
     if (meu != null) {
         Text(
-            "O MEU SIGNIFICADO",
+            stringResource(R.string.par_meu_significado),
             style = TextStyle(
                 fontFamily = Estilo.controlos, fontWeight = FontWeight.Bold,
                 fontSize = 10.5.sp, letterSpacing = 0.12.em,
@@ -382,7 +391,7 @@ private fun BlocoLivro(dados: DadosPartilha, m: Medidas, c: CoresCartao, mostrar
                 Spacer(Modifier.height(6.dp))
             }
             Text(
-                listOfNotNull(livro, dados.autor, dados.pagina?.let { "p. $it" }).joinToString(" · "),
+                listOfNotNull(livro, dados.autor, dados.pagina?.let { stringResource(R.string.liv_pagina, it) }).joinToString(" · "),
                 style = TextStyle(fontFamily = Estilo.controlos, fontSize = m.meta.sp),
                 color = c.ink2,
                 maxLines = 1,
@@ -460,7 +469,7 @@ private fun Assinatura(c: CoresCartao) {
                 )
             }
             Text(
-                "Um dicionário para quem lê",
+                stringResource(R.string.par_lema_app),
                 style = TextStyle(fontFamily = Estilo.controlos, fontSize = 10.5.sp),
                 color = c.ink2,
             )
@@ -888,8 +897,8 @@ private fun DialogoImagem(
                 BarraVoltar(
                     aoFechar,
                     icone = Icons.Rounded.Close,
-                    descricao = "Fechar",
-                    centro = { Text("Partilhar", style = Estilo.controloForte, color = Cores.ink) },
+                    descricao = stringResource(R.string.comum_fechar),
+                    centro = { Text(stringResource(R.string.par_partilhar), style = Estilo.controloForte, color = Cores.ink) },
                 )
                 PreVisualizacao(
                     formato = formato,
@@ -903,22 +912,23 @@ private fun DialogoImagem(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Segmentado(
-                        FormatoPartilha.entries.map { it.rotulo },
+                        FormatoPartilha.entries.map { stringResource(it.rotulo) },
                         selecionado = formato.ordinal,
                         aoEscolher = { formato = FormatoPartilha.entries[it] },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (temLivro) {
                         Segmentado(
-                            listOf("Cores da app", "Cor do livro"),
+                            listOf(stringResource(R.string.par_cores_app), stringResource(R.string.par_cor_livro)),
                             selecionado = if (comCorDoLivro) 1 else 0,
                             aoEscolher = { comCorDoLivro = it == 1 },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     erro?.let { Text(it, style = Estilo.ajuda, color = Cores.err) }
+                    val falhou = stringResource(R.string.par_falhou)
                     BotaoPrincipal(
-                        if (aGerar) "A preparar…" else "Partilhar imagem",
+                        stringResource(if (aGerar) R.string.par_a_preparar else R.string.liv_partilhar_imagem),
                         aoTocar = {
                             aGerar = true
                             erro = null
@@ -926,7 +936,7 @@ private fun DialogoImagem(
                                 erro = try {
                                     partilharImagem(context, camada, nomeFicheiro); null
                                 } catch (e: Exception) {
-                                    "Não foi possível preparar a imagem."
+                                    falhou
                                 }
                                 aGerar = false
                             }
@@ -940,7 +950,7 @@ private fun DialogoImagem(
                             onClick = aoPartilharTexto,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                        ) { Text("Partilhar só o texto", style = Estilo.controlo) }
+                        ) { Text(stringResource(R.string.par_so_texto), style = Estilo.controlo) }
                     }
                 }
             }

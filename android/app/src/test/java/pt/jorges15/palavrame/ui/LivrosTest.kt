@@ -12,6 +12,9 @@ import java.time.ZoneId
 
 class LivrosTest {
 
+    private val t = TextosLivros(pt.jorges15.palavrame.TextosDeTeste.pt, java.util.Locale.forLanguageTag("pt-PT"))
+
+
     private val zona = ZoneId.of("Europe/Lisbon")
     private val hoje = LocalDate.of(2026, 11, 18)
     private fun dia(a: Int, m: Int, d: Int) = millisDoDia(LocalDate.of(a, m, d), zona)
@@ -21,7 +24,7 @@ class LivrosTest {
     private fun leitura(id: Long, inicio: Long?, fim: Long? = null, parada: Boolean = false) =
         Leitura(id = id, livroId = 1, iniciadaEm = inicio, terminadaEm = fim, parada = parada)
 
-    private fun periodo(l: LivroCompleto?) = periodoDeLeitura(l, hoje, zona)
+    private fun periodo(l: LivroCompleto?) = periodoDeLeitura(t, l, hoje, zona)
 
     @Test
     fun `um livro sem leituras nao diz nada`() {
@@ -69,14 +72,14 @@ class LivrosTest {
 
     @Test
     fun `cada leitura em texto`() {
-        assertEquals("De 3 de março a 20 de maio de 2026", textoDaLeitura(leitura(1, dia(2026, 3, 3), dia(2026, 5, 20)), zona))
+        assertEquals("De 3 de março a 20 de maio de 2026", textoDaLeitura(t, leitura(1, dia(2026, 3, 3), dia(2026, 5, 20)), zona))
         assertEquals(
             "De 20 de dezembro de 2025 a 2 de fevereiro de 2026",
-            textoDaLeitura(leitura(1, dia(2025, 12, 20), dia(2026, 2, 2)), zona),
+            textoDaLeitura(t, leitura(1, dia(2025, 12, 20), dia(2026, 2, 2)), zona),
         )
-        assertEquals("Desde 3 de março de 2026", textoDaLeitura(leitura(1, dia(2026, 3, 3)), zona))
-        assertEquals("Desde 3 de março de 2026, em pausa", textoDaLeitura(leitura(1, dia(2026, 3, 3), parada = true), zona))
-        assertEquals("Acabada a 20 de maio de 2026", textoDaLeitura(leitura(1, null, dia(2026, 5, 20)), zona))
+        assertEquals("Desde 3 de março de 2026", textoDaLeitura(t, leitura(1, dia(2026, 3, 3)), zona))
+        assertEquals("Desde 3 de março de 2026, em pausa", textoDaLeitura(t, leitura(1, dia(2026, 3, 3), parada = true), zona))
+        assertEquals("Acabada a 20 de maio de 2026", textoDaLeitura(t, leitura(1, null, dia(2026, 5, 20)), zona))
     }
 
     @Test
@@ -101,13 +104,13 @@ class LivrosTest {
         assertEquals(2, r.sabidas)
         assertEquals(listOf("rebarbativo", "periclitante", "ensonado"), r.aCustar)
         assertNull(r.dias)
-        assertEquals("Guardaste 5 palavras. Já sabes 2.", frasesDoResumo(r))
+        assertEquals("Guardaste 5 palavras. Já sabes 2.", frasesDoResumo(t, r))
     }
 
     @Test
     fun `o resumo de um livro lido diz em quantos dias`() {
         val r = resumoDoLivro(emptyList(), livro(leitura(1, dia(2026, 3, 1), dia(2026, 4, 16))))
-        assertEquals("Lido em 47 dias. Ainda não guardaste palavras dele.", frasesDoResumo(r))
+        assertEquals("Lido em 47 dias. Ainda não guardaste palavras dele.", frasesDoResumo(t, r))
     }
 
     @Test
@@ -163,12 +166,12 @@ class LivrosTest {
     fun `a frase da imagem diz as palavras e os dias`() {
         assertEquals(
             "Guardei 32 palavras neste livro, em 47 dias de leitura." to "32 palavras",
-            fraseDoLivroLido(32, 47),
+            fraseDoLivroLido(t, 32, 47),
         )
-        assertEquals("Guardei 1 palavra neste livro, num dia de leitura." to "1 palavra", fraseDoLivroLido(1, 1))
-        assertEquals("Guardei 5 palavras neste livro." to "5 palavras", fraseDoLivroLido(5, null))
-        assertEquals("Li este livro em 12 dias." to null, fraseDoLivroLido(0, 12))
-        assertEquals("Li este livro." to null, fraseDoLivroLido(0, null))
+        assertEquals("Guardei 1 palavra neste livro, num dia de leitura." to "1 palavra", fraseDoLivroLido(t, 1, 1))
+        assertEquals("Guardei 5 palavras neste livro." to "5 palavras", fraseDoLivroLido(t, 5, null))
+        assertEquals("Li este livro em 12 dias." to null, fraseDoLivroLido(t, 0, 12))
+        assertEquals("Li este livro." to null, fraseDoLivroLido(t, 0, null))
     }
 
     @Test
@@ -191,7 +194,7 @@ class LivrosTest {
             PalavraGuardada(lemma = "langor", guardadaEm = 2),
             PalavraGuardada(lemma = "estroina", guardadaEm = 1),
         )
-        val d = dadosLivroLido(l, p, mapOf("estroina" to "Boémio."), zona)
+        val d = dadosLivroLido(t, l, p, mapOf("estroina" to "Boémio."), zona)
         assertEquals("Os Maias", d.titulo)
         assertEquals("Eça de Queirós", d.autor)
         assertEquals("Lido de março a abril de 2026", d.periodo)
@@ -201,8 +204,8 @@ class LivrosTest {
 
     @Test
     fun `uma leitura com o inicio depois do fim nao diz de`() {
-        assertEquals("Lido em maio de 2026", periodoDaLeituraAcabada(leitura(1, dia(2026, 6, 2), dia(2026, 5, 30)), zona))
-        assertNull(periodoDaLeituraAcabada(leitura(1, dia(2026, 6, 2)), zona))
-        assertNull(periodoDaLeituraAcabada(null, zona))
+        assertEquals("Lido em maio de 2026", periodoDaLeituraAcabada(t, leitura(1, dia(2026, 6, 2), dia(2026, 5, 30)), zona))
+        assertNull(periodoDaLeituraAcabada(t, leitura(1, dia(2026, 6, 2)), zona))
+        assertNull(periodoDaLeituraAcabada(t, null, zona))
     }
 }
