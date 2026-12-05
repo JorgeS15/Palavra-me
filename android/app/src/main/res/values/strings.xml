@@ -45,7 +45,7 @@
     <string name="def_sec_contribuir">Contribute</string>
     <string name="def_sec_sobre">About</string>
     <string name="def_sec_avancado">Advanced</string>
-    <string name="def_lingua_sistema">Phone\'s</string>
+    <string name="def_lingua_sistema">System</string>
     <string name="def_lingua_sub">The language of menus and messages. The dictionaries stay the same.</string>
     <string name="def_exportadas">Exported %1$d words.</string>
     <string name="def_importadas">Imported %1$d words</string>

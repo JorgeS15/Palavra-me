@@ -38,7 +38,7 @@
     <string name="def_sec_contribuir">Contribuir</string>
     <string name="def_sec_sobre">Sobre</string>
     <string name="def_sec_avancado">Avançado</string>
-    <string name="def_lingua_sistema">Do telemóvel</string>
+    <string name="def_lingua_sistema">Sistema</string>
     <string name="def_lingua_sub">A língua dos menus e das mensagens. Os dicionários continuam os mesmos.</string>
     <string name="def_exportadas">Exportadas %1$d palavras.</string>
     <string name="def_importadas">Importadas %1$d palavras</string>

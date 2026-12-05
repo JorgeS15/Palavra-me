@@ -12,6 +12,14 @@ nova sobe o MINOR.
 Nota: no esquema do `dicionario.db`, uma subida de MINOR pode trazer
 alterações incompatíveis enquanto o pipeline estiver antes da 1.0.0.
 
+## [app v1.32.1] - por publicar (versionCode 41)
+
+### Fixed
+
+- Em Definições, Língua, a primeira opção dizia só "Do": "Do telemóvel" não
+  cabia no segmento e partia-se em duas linhas, das quais só se via a
+  primeira. Passa a "Sistema" (em inglês, "System"), como no modo do Aspeto.
+
 ## [app v1.32.0] - 2026-12-05 (versionCode 40)
 
 A app em inglês.
