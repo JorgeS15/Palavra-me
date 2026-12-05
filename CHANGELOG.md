@@ -12,7 +12,7 @@ nova sobe o MINOR.
 Nota: no esquema do `dicionario.db`, uma subida de MINOR pode trazer
 alterações incompatíveis enquanto o pipeline estiver antes da 1.0.0.
 
-## [app v1.32.0] - por publicar (versionCode 40)
+## [app v1.32.0] - 2026-12-05 (versionCode 40)
 
 A app em inglês.
 
@@ -37,6 +37,7 @@ A app em inglês.
 - `TextosTest`: as duas línguas têm os mesmos textos e os mesmos argumentos.
   As funções que montam frases recebem os textos (`Textos`), e os testes
   leem os `strings.xml` (`TextosDeTeste`), em português e em inglês.
+- **Curadoria:** "abracadabrante" (adjetivo), vinda de uma submissão.
 
 ### Notas
 
