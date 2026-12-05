@@ -35,8 +35,8 @@ android {
         applicationId = "pt.jorges15.palavrame"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.31.0"
+        versionCode = 40
+        versionName = "1.32.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -89,6 +89,13 @@ android {
         // O dicionário já vai gzipado; comprimi-lo outra vez no APK só
         // gastava tempo de build sem ganhar um byte.
         noCompress += "gz"
+    }
+
+    // A língua escolhe-se dentro da app (1.32): o pacote da loja tem de
+    // levar as duas, e não só a do telemóvel, senão escolher a outra não
+    // tinha os textos dela.
+    bundle {
+        language { enableSplit = false }
     }
 
     packaging {

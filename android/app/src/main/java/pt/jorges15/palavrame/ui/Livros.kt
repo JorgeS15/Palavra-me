@@ -49,6 +49,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import pt.jorges15.palavrame.LinguaDaApp
+import pt.jorges15.palavrame.R
+import pt.jorges15.palavrame.Textos
+import pt.jorges15.palavrame.textos
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -64,11 +71,23 @@ import java.util.Locale
 
 // --- texto (puro, testado) -------------------------------------------------------
 
-private val PT = Locale.forLanguageTag("pt-PT")
-private val MES = DateTimeFormatter.ofPattern("MMMM", PT)
-private val MES_ANO = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", PT)
-private val DIA_MES = DateTimeFormatter.ofPattern("d 'de' MMMM", PT)
-private val DIA_MES_ANO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", PT)
+/**
+ * Os textos e os formatos de data na língua da app (1.32): "3 de março de
+ * 2026" ou "March 3, 2026". Nos testes, com `TextosDeTeste`.
+ */
+internal class TextosLivros(private val tx: Textos, locale: Locale) {
+    val mes: DateTimeFormatter = DateTimeFormatter.ofPattern(tx.s(R.string.fmt_mes), locale)
+    val mesAno: DateTimeFormatter = DateTimeFormatter.ofPattern(tx.s(R.string.fmt_mes_ano), locale)
+    val diaMes: DateTimeFormatter = DateTimeFormatter.ofPattern(tx.s(R.string.formato_dia_mes), locale)
+    val diaMesAno: DateTimeFormatter = DateTimeFormatter.ofPattern(tx.s(R.string.fmt_dia_mes_ano), locale)
+    fun s(@StringRes id: Int, vararg args: Any): String = tx.s(id, *args)
+}
+
+@Composable
+internal fun textosLivros(): TextosLivros {
+    val c = LocalContext.current
+    return remember(c, androidx.compose.ui.platform.LocalConfiguration.current) { TextosLivros(c.textos(), LinguaDaApp.locale(c)) }
+}
 
 internal fun diaDe(millis: Long, zona: ZoneId = ZoneId.systemDefault()): LocalDate =
     Instant.ofEpochMilli(millis).atZone(zona).toLocalDate()
@@ -81,11 +100,11 @@ internal fun millisDoDia(dia: LocalDate, zona: ZoneId = ZoneId.systemDefault()):
     dia.atTime(12, 0).atZone(zona).toInstant().toEpochMilli()
 
 /** "março a maio de 2026", "dezembro de 2025 a fevereiro de 2026", "maio de 2026". */
-private fun meses(inicio: LocalDate?, fim: LocalDate): String = when {
-    inicio == null || inicio.isAfter(fim) -> fim.format(MES_ANO)
-    inicio.year == fim.year && inicio.month == fim.month -> fim.format(MES_ANO)
-    inicio.year == fim.year -> "${inicio.format(MES)} a ${fim.format(MES_ANO)}"
-    else -> "${inicio.format(MES_ANO)} a ${fim.format(MES_ANO)}"
+private fun meses(t: TextosLivros, inicio: LocalDate?, fim: LocalDate): String = when {
+    inicio == null || inicio.isAfter(fim) -> fim.format(t.mesAno)
+    inicio.year == fim.year && inicio.month == fim.month -> fim.format(t.mesAno)
+    inicio.year == fim.year -> t.s(R.string.liv_intervalo, inicio.format(t.mes), fim.format(t.mesAno))
+    else -> t.s(R.string.liv_intervalo, inicio.format(t.mesAno), fim.format(t.mesAno))
 }
 
 /**
@@ -94,6 +113,7 @@ private fun meses(inicio: LocalDate?, fim: LocalDate): String = when {
  * "Lido 2 vezes, a última em maio de 2026".
  */
 internal fun periodoDeLeitura(
+    t: TextosLivros,
     livro: LivroCompleto?,
     hoje: LocalDate = LocalDate.now(),
     zona: ZoneId = ZoneId.systemDefault(),
@@ -103,24 +123,24 @@ internal fun periodoDeLeitura(
     val inicio = atual.iniciadaEm?.let { diaDe(it, zona) }
     return when (livro.estado) {
         EstadoLeitura.SEM_LEITURA -> null
-        EstadoLeitura.A_LER -> if (inicio == null) "A ler" else
-            "A ler desde " + inicio.format(if (inicio.year == hoje.year) DIA_MES else DIA_MES_ANO)
-        EstadoLeitura.PARADO -> "Em pausa"
+        EstadoLeitura.A_LER -> if (inicio == null) t.s(R.string.liv_a_ler) else
+            t.s(R.string.liv_a_ler_desde, inicio.format(if (inicio.year == hoje.year) t.diaMes else t.diaMesAno))
+        EstadoLeitura.PARADO -> t.s(R.string.liv_em_pausa)
         EstadoLeitura.LIDO -> {
             val fim = diaDe(atual.terminadaEm!!, zona)
-            if (livro.lidas.size > 1) "Lido ${livro.lidas.size} vezes, a última em ${fim.format(MES_ANO)}"
-            else periodoDaLeituraAcabada(atual, zona)
+            if (livro.lidas.size > 1) t.s(R.string.liv_lido_vezes, livro.lidas.size, fim.format(t.mesAno))
+            else periodoDaLeituraAcabada(t, atual, zona)
         }
     }
 }
 
 /** "Lido de março a maio de 2026", "Lido em maio de 2026"; nulo se a leitura não acabou. */
-internal fun periodoDaLeituraAcabada(l: Leitura?, zona: ZoneId = ZoneId.systemDefault()): String? {
+internal fun periodoDaLeituraAcabada(t: TextosLivros, l: Leitura?, zona: ZoneId = ZoneId.systemDefault()): String? {
     val fim = l?.terminadaEm?.let { diaDe(it, zona) } ?: return null
     val inicio = l.iniciadaEm?.let { diaDe(it, zona) }
     val noMesmoMes = inicio == null || inicio.isAfter(fim) ||
         inicio.month == fim.month && inicio.year == fim.year
-    return "Lido " + (if (noMesmoMes) "em " else "de ") + meses(inicio, fim)
+    return t.s(if (noMesmoMes) R.string.liv_lido_em else R.string.liv_lido_de, meses(t, inicio, fim))
 }
 
 /**
@@ -128,19 +148,19 @@ internal fun periodoDaLeituraAcabada(l: Leitura?, zona: ZoneId = ZoneId.systemDe
  * "Desde 3 de março de 2026", "Acabada a 20 de maio de 2026", com "parada" se
  * foi posta de lado.
  */
-internal fun textoDaLeitura(l: Leitura, zona: ZoneId = ZoneId.systemDefault()): String {
+internal fun textoDaLeitura(t: TextosLivros, l: Leitura, zona: ZoneId = ZoneId.systemDefault()): String {
     val inicio = l.iniciadaEm?.let { diaDe(it, zona) }
     val fim = l.terminadaEm?.let { diaDe(it, zona) }
     val base = when {
         inicio != null && fim != null -> {
-            val de = if (inicio.year == fim.year) inicio.format(DIA_MES) else inicio.format(DIA_MES_ANO)
-            "De $de a ${fim.format(DIA_MES_ANO)}"
+            val de = if (inicio.year == fim.year) inicio.format(t.diaMes) else inicio.format(t.diaMesAno)
+            t.s(R.string.liv_de_a, de, fim.format(t.diaMesAno))
         }
-        fim != null -> "Acabada a ${fim.format(DIA_MES_ANO)}"
-        inicio != null -> "Desde ${inicio.format(DIA_MES_ANO)}"
-        else -> "Sem datas"
+        fim != null -> t.s(R.string.liv_acabada_a, fim.format(t.diaMesAno))
+        inicio != null -> t.s(R.string.liv_desde, inicio.format(t.diaMesAno))
+        else -> t.s(R.string.liv_sem_datas)
     }
-    return if (l.parada && fim == null) "$base, em pausa" else base
+    return if (l.parada && fim == null) t.s(R.string.liv_com_pausa, base) else base
 }
 
 /** Quantos dias levou a ler, contando o primeiro e o último. */
@@ -185,31 +205,31 @@ internal fun resumoDoLivro(
 }
 
 /** As frases do resumo, numa linha: "A ler há 12 dias. Guardaste 8 palavras. Já sabes 3." */
-internal fun frasesDoResumo(r: ResumoLivro): String = buildList {
+internal fun frasesDoResumo(t: TextosLivros, r: ResumoLivro): String = buildList {
     r.dias?.let {
         add(
             when {
-                r.lido && it == 1 -> "Lido num dia."
-                r.lido -> "Lido em $it dias."
-                it == 1 -> "Começado hoje."
-                else -> "A ler há $it dias."
+                r.lido && it == 1 -> t.s(R.string.res_lido_num_dia)
+                r.lido -> t.s(R.string.res_lido_em_dias, it)
+                it == 1 -> t.s(R.string.res_comecado_hoje)
+                else -> t.s(R.string.res_a_ler_ha, it)
             }
         )
     }
     add(
         when (r.palavras) {
-            0 -> "Ainda não guardaste palavras dele."
-            1 -> "Guardaste 1 palavra."
-            else -> "Guardaste ${r.palavras} palavras."
+            0 -> t.s(R.string.res_sem_palavras)
+            1 -> t.s(R.string.res_guardaste_1)
+            else -> t.s(R.string.res_guardaste, r.palavras)
         }
     )
     if (r.palavras > 0) {
         add(
             when (r.sabidas) {
-                0 -> "Ainda nenhuma está sabida."
-                r.palavras -> if (r.palavras == 1) "Já a sabes." else "Já as sabes todas."
-                1 -> "Já sabes 1."
-                else -> "Já sabes ${r.sabidas}."
+                0 -> t.s(R.string.res_nenhuma_sabida)
+                r.palavras -> t.s(if (r.palavras == 1) R.string.res_ja_a_sabes else R.string.res_ja_as_sabes)
+                1 -> t.s(R.string.res_ja_sabes, 1)
+                else -> t.s(R.string.res_ja_sabes, r.sabidas)
             }
         )
     }
@@ -220,20 +240,20 @@ internal fun frasesDoResumo(r: ResumoLivro): String = buildList {
  * "Guardei 32 palavras neste livro, em 47 dias de leitura." Na primeira
  * pessoa, porque a imagem é de quem a partilha.
  */
-internal fun fraseDoLivroLido(palavras: Int, dias: Int?): Pair<String, String?> {
-    val emDias = when (dias) {
-        null -> ""
-        1 -> " num dia"
-        else -> " em $dias dias"
+internal fun fraseDoLivroLido(t: TextosLivros, palavras: Int, dias: Int?): Pair<String, String?> {
+    if (palavras <= 0) {
+        return when (dias) {
+            null -> t.s(R.string.lido_li)
+            1 -> t.s(R.string.lido_li_num_dia)
+            else -> t.s(R.string.lido_li_em_dias, dias)
+        } to null
     }
-    if (palavras <= 0) return "Li este livro$emDias." to null
-    val destaque = if (palavras == 1) "1 palavra" else "$palavras palavras"
-    val leitura = when (dias) {
-        null -> ""
-        1 -> ", num dia de leitura"
-        else -> ", em $dias dias de leitura"
-    }
-    return "Guardei $destaque neste livro$leitura." to destaque
+    val destaque = if (palavras == 1) t.s(R.string.lido_1_palavra) else t.s(R.string.lido_palavras, palavras)
+    return when (dias) {
+        null -> t.s(R.string.lido_guardei, destaque)
+        1 -> t.s(R.string.lido_guardei_num_dia, destaque)
+        else -> t.s(R.string.lido_guardei_em_dias, destaque, dias)
+    } to destaque
 }
 
 /** As palavras que vão na imagem: as primeiras guardadas, pela ordem da leitura. */
@@ -246,6 +266,7 @@ internal fun palavrasParaImagem(palavras: List<PalavraGuardada>, quantas: Int = 
  * ou do significado escrito pelo próprio.
  */
 internal fun dadosLivroLido(
+    t: TextosLivros,
     livro: LivroCompleto,
     palavras: List<PalavraGuardada>,
     significados: Map<String, String?>,
@@ -253,12 +274,12 @@ internal fun dadosLivroLido(
 ): DadosLivroLido {
     val leitura = livro.lidas.lastOrNull() ?: livro.atual
     val (frase, destaque) = fraseDoLivroLido(
-        palavras.size, diasDeLeitura(leitura?.iniciadaEm, leitura?.terminadaEm, zona),
+        t, palavras.size, diasDeLeitura(leitura?.iniciadaEm, leitura?.terminadaEm, zona),
     )
     return DadosLivroLido(
         titulo = livro.titulo,
         autor = livro.ficha.autor?.trim()?.takeIf { it.isNotEmpty() },
-        periodo = periodoDaLeituraAcabada(leitura, zona),
+        periodo = periodoDaLeituraAcabada(t, leitura, zona),
         frase = frase,
         destaque = destaque,
         palavras = palavrasParaImagem(palavras).map { it.lemma to significados[it.lemma] },
@@ -348,11 +369,13 @@ fun EcraLivros(
     val ambito = rememberCoroutineScope()
     var resumoAoAcabar by remember { mutableStateOf<Pair<ResumoLivro, LivroCompleto>?>(null) }
     var aPartilhar by remember { mutableStateOf<DadosLivroLido?>(null) }
+    val textos = textosLivros()
+    val ctxLivros = LocalContext.current
     val partilhar: (LivroCompleto) -> Unit = { l ->
         ambito.launch {
             val doLivro = palavrasDoLivro(palavras, l.titulo)
-            val significados = palavrasParaImagem(doLivro).associate { p -> p.lemma to significadoCurto(vm, p) }
-            aPartilhar = dadosLivroLido(l, doLivro, significados)
+            val significados = palavrasParaImagem(doLivro).associate { p -> p.lemma to significadoCurto(vm, p, ctxLivros.textos(), LinguaDaApp.emUso(ctxLivros)) }
+            aPartilhar = dadosLivroLido(textos, l, doLivro, significados)
         }
     }
     val acabar: (LivroCompleto) -> Unit = { l ->
@@ -426,14 +449,15 @@ fun EcraLivros(
         ) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Text("Livros", style = Estilo.tituloEcra, color = Cores.ink)
+                    Text(stringResource(R.string.liv_titulo), style = Estilo.tituloEcra, color = Cores.ink)
                     Spacer(Modifier.height(4.dp))
                     val lidos = porEstado[EstadoLeitura.LIDO].orEmpty().size
+                    val quantos = if (livros.size == 1) stringResource(R.string.liv_1_livro)
+                        else stringResource(R.string.liv_n_livros, livros.size)
+                    val quantosLidos = if (lidos == 1) stringResource(R.string.liv_1_lido)
+                        else stringResource(R.string.liv_n_lidos, lidos)
                     Text(
-                        buildString {
-                            append(if (livros.size == 1) "1 livro" else "${livros.size} livros")
-                            if (lidos > 0) append(" · ").append(if (lidos == 1) "1 lido" else "$lidos lidos")
-                        },
+                        if (lidos > 0) "$quantos · $quantosLidos" else quantos,
                         style = Estilo.texto.copy(fontSize = 14.sp),
                         color = Cores.ink2,
                     )
@@ -442,14 +466,13 @@ fun EcraLivros(
                     onClick = { aCriar = true },
                     modifier = Modifier.size(44.dp).border(1.dp, Cores.line, CircleShape),
                 ) {
-                    Icon(Icons.Rounded.Add, "Adicionar livro", tint = Cores.ink)
+                    Icon(Icons.Rounded.Add, stringResource(R.string.liv_adicionar), tint = Cores.ink)
                 }
             }
 
             if (livros.isEmpty()) {
                 Text(
-                    "Ainda não tens livros. Regista uma palavra com o livro onde a "
-                        + "encontraste, ou começa um livro no \"+\".",
+                    stringResource(R.string.liv_vazio),
                     style = Estilo.corpo,
                     color = Cores.ink2,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
@@ -460,7 +483,7 @@ fun EcraLivros(
             // A ler agora: um cartão por livro, lado a lado se houver vários.
             if (aLer.isNotEmpty()) {
                 Spacer(Modifier.height(22.dp))
-                Overline("A ler agora", Modifier.padding(horizontal = 20.dp), cor = Cores.accentInk)
+                Overline(stringResource(R.string.ini_a_ler), Modifier.padding(horizontal = 20.dp), cor = Cores.accentInk)
                 Spacer(Modifier.height(10.dp))
                 if (aLer.size == 1) {
                     val l = aLer.single()
@@ -502,7 +525,7 @@ fun EcraLivros(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FiltroLivros.entries.forEach { f ->
-                        ChipFiltro(f.rotulo, filtro == f) { filtro = f }
+                        ChipFiltro(stringResource(f.rotulo), filtro == f) { filtro = f }
                     }
                 }
                 val abrir: (String) -> Unit = { aberto = it }
@@ -511,19 +534,19 @@ fun EcraLivros(
                         .toSortedMap(compareByDescending { it })
                         .forEach { (ano, lista) ->
                             GrelhaLivros(
-                                if (ano == 0) "Lidos" else "Lidos em $ano",
-                                if (lista.size == 1) "1 livro" else "${lista.size} livros",
+                                if (ano == 0) stringResource(R.string.liv_lidos) else stringResource(R.string.liv_lidos_em, ano),
+                                if (lista.size == 1) stringResource(R.string.liv_1_livro) else stringResource(R.string.liv_n_livros, lista.size),
                                 lista.sortedByDescending { it.ultimaVezLido ?: 0L },
                                 contagem, abrir,
                             )
                         }
                 }
                 if (filtro != FiltroLivros.LIDOS) {
-                    GrelhaLivros("Em pausa", null, parados.sortedBy { it.titulo.lowercase() }, contagem, abrir)
+                    GrelhaLivros(stringResource(R.string.liv_em_pausa), null, parados.sortedBy { it.titulo.lowercase() }, contagem, abrir)
                 }
                 if (filtro == FiltroLivros.TODOS) {
                     GrelhaLivros(
-                        "Outros livros", "sem leitura marcada",
+                        stringResource(R.string.liv_outros), stringResource(R.string.liv_sem_leitura),
                         outros.sortedByDescending { it.ficha.criadoEm }, contagem, abrir,
                     )
                 }
@@ -534,7 +557,7 @@ fun EcraLivros(
                 }
                 if (vazio) {
                     Text(
-                        if (filtro == FiltroLivros.LIDOS) "Ainda nenhum livro lido." else "Nenhum livro em pausa.",
+                        stringResource(if (filtro == FiltroLivros.LIDOS) R.string.liv_nenhum_lido else R.string.liv_nenhum_pausa),
                         style = Estilo.texto,
                         color = Cores.ink3,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp),
@@ -545,7 +568,9 @@ fun EcraLivros(
     }
 }
 
-private enum class FiltroLivros(val rotulo: String) { TODOS("Todos"), LIDOS("Lidos"), PARADOS("Em pausa") }
+private enum class FiltroLivros(@StringRes val rotulo: Int) {
+    TODOS(R.string.liv_todos), LIDOS(R.string.liv_lidos), PARADOS(R.string.liv_em_pausa)
+}
 
 /** Os livros a ler: o que vem escolhido ao registar primeiro, depois o começado mais tarde. */
 internal fun livrosALer(livros: Map<String, LivroCompleto>): List<LivroCompleto> =
@@ -564,10 +589,12 @@ private fun fecharLeitura(livro: LivroCompleto, palavras: List<PalavraGuardada>,
 }
 
 /** Uma linha de significado: o do próprio, ou a primeira aceção do dicionário. */
-private suspend fun significadoCurto(vm: PesquisaViewModel, p: PalavraGuardada): String? =
-    dadosPartilha(vm.entradaPara(p.lemma, p.lingua), p)?.let { it.meuSignificado ?: it.acecoes.firstOrNull() }
+private suspend fun significadoCurto(vm: PesquisaViewModel, p: PalavraGuardada, tx: Textos, lingua: String): String? =
+    dadosPartilha(vm.entradaPara(p.lemma, p.lingua), p, tx, lingua)?.let { it.meuSignificado ?: it.acecoes.firstOrNull() }
 
-private fun textoPalavras(n: Int) = if (n == 1) "1 palavra" else "$n palavras"
+@Composable
+private fun textoPalavras(n: Int) =
+    if (n == 1) stringResource(R.string.lido_1_palavra) else stringResource(R.string.lido_palavras, n)
 
 /**
  * Um livro que se está a ler: capa, página, palavras e o progresso. Com
@@ -616,8 +643,8 @@ internal fun CartaoALer(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     listOfNotNull(
-                        progresso?.let { (p, total) -> "p. $p de $total" }
-                            ?: paginaOndeVou(palavras, livro.atual)?.let { "p. $it" },
+                        progresso?.let { (p, total) -> stringResource(R.string.liv_pagina_de, p, total) }
+                            ?: paginaOndeVou(palavras, livro.atual)?.let { stringResource(R.string.liv_pagina, it) },
                         textoPalavras(palavras.size),
                     ).joinToString(" · "),
                     style = Estilo.meta.copy(fontSize = 13.sp),
@@ -637,7 +664,7 @@ internal fun CartaoALer(
             if (aoMarcarPagina != null) {
                 Spacer(Modifier.width(4.dp))
                 IconButton(onClick = aoMarcarPagina, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Rounded.EditNote, "Atualizar a página onde vais", tint = Cores.ink3)
+                    Icon(Icons.Rounded.EditNote, stringResource(R.string.liv_atualizar_pagina), tint = Cores.ink3)
                 }
             }
             if (!comBotoes) {
@@ -649,10 +676,10 @@ internal fun CartaoALer(
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (aoRever != null && palavras.isNotEmpty()) {
-                    BotaoPrincipal("Rever", aoRever, Modifier.weight(1f), altura = 44.dp)
+                    BotaoPrincipal(stringResource(R.string.liv_rever), aoRever, Modifier.weight(1f), altura = 44.dp)
                 }
                 if (aoAcabar != null) {
-                    BotaoContornado("Acabei de ler", aoAcabar, Modifier.weight(1f), altura = 44.dp)
+                    BotaoContornado(stringResource(R.string.liv_acabei), aoAcabar, Modifier.weight(1f), altura = 44.dp)
                 }
             }
         }
@@ -712,7 +739,7 @@ private fun GrelhaLivros(
                     Spacer(Modifier.height(6.dp))
                     val n = contagem[l.titulo] ?: 0
                     Text(
-                        if (n == 0) "sem palavras" else textoPalavras(n),
+                        if (n == 0) stringResource(R.string.liv_sem_palavras) else textoPalavras(n),
                         style = Estilo.meta.copy(fontSize = 12.sp),
                         color = Cores.ink2,
                     )
@@ -756,8 +783,11 @@ private fun PaginaLivro(
         )
     }
     // Uma linha de significado por palavra, do dicionário (ou do próprio).
+    val ctxPagina = LocalContext.current
     val significados by produceState(emptyMap<String, String?>(), palavras) {
-        value = palavras.associate { it.lemma to significadoCurto(vm, it) }
+        value = palavras.associate {
+            it.lemma to significadoCurto(vm, it, ctxPagina.textos(), LinguaDaApp.emUso(ctxPagina))
+        }
     }
 
     if (editar) {
@@ -808,31 +838,31 @@ private fun PaginaLivro(
             direita = {
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Rounded.MoreVert, "Opções do livro", tint = Cores.ink)
+                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.liv_opcoes), tint = Cores.ink)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Cores.card) {
-                        ItemLivro("Editar a ficha", Icons.Rounded.EditNote) { menu = false; editar = true }
+                        ItemLivro(stringResource(R.string.liv_editar_ficha), Icons.Rounded.EditNote) { menu = false; editar = true }
                         if (livro.estado == EstadoLeitura.A_LER) {
                             if (ficha.emCurso) {
-                                ItemLivro("Deixar de vir escolhido", Icons.Rounded.RadioButtonUnchecked) {
+                                ItemLivro(stringResource(R.string.liv_deixar_escolhido), Icons.Rounded.RadioButtonUnchecked) {
                                     menu = false; vm.escolherEmCurso(null)
                                 }
                             } else {
-                                ItemLivro("Vir escolhido ao registar", Icons.Rounded.AutoStories) {
+                                ItemLivro(stringResource(R.string.liv_vir_escolhido), Icons.Rounded.AutoStories) {
                                     menu = false; vm.escolherEmCurso(ficha.titulo)
                                 }
                             }
                         }
                         if (livro.estado == EstadoLeitura.LIDO) {
-                            ItemLivro("Partilhar o livro lido", Icons.Rounded.Share) {
+                            ItemLivro(stringResource(R.string.liv_partilhar_lido), Icons.Rounded.Share) {
                                 menu = false; aoPartilhar()
                             }
                         }
                         if (todos.size > 1) {
-                            ItemLivro("Juntar a outro livro", Icons.Rounded.Link) { menu = false; juntar = true }
+                            ItemLivro(stringResource(R.string.liv_juntar), Icons.Rounded.Link) { menu = false; juntar = true }
                         }
                         if (palavras.isEmpty()) {
-                            ItemLivro("Apagar o livro", Icons.Rounded.DeleteOutline, Cores.err) {
+                            ItemLivro(stringResource(R.string.liv_apagar), Icons.Rounded.DeleteOutline, Cores.err) {
                                 menu = false
                                 ambito.launch { if (vm.apagarLivro(ficha.id)) aoVoltar() }
                             }
@@ -857,13 +887,13 @@ private fun PaginaLivro(
                         Spacer(Modifier.height(2.dp))
                         Text(it, style = Estilo.meta.copy(fontSize = 14.sp), color = Cores.ink2)
                     }
-                    periodoDeLeitura(livro)?.let {
+                    periodoDeLeitura(textosLivros(), livro)?.let {
                         Spacer(Modifier.height(8.dp))
                         Pilula(it, fundo = Cores.accentSoft, cor = Cores.accentInk)
                     }
                     if (ficha.emCurso) {
                         Spacer(Modifier.height(4.dp))
-                        Text("Vem escolhido ao registar", style = Estilo.meta, color = Cores.ink3)
+                        Text(stringResource(R.string.liv_vem_escolhido), style = Estilo.meta, color = Cores.ink3)
                     }
                 }
             }
@@ -884,9 +914,9 @@ private fun PaginaLivro(
                     Column(Modifier.weight(1f)) {
                         Text(
                             when {
-                                progresso != null -> "p. ${progresso.first} de ${progresso.second}"
-                                pagina != null -> "p. $pagina"
-                                else -> "Em que página vais?"
+                                progresso != null -> stringResource(R.string.liv_pagina_de, progresso.first, progresso.second)
+                                pagina != null -> stringResource(R.string.liv_pagina, pagina)
+                                else -> stringResource(R.string.liv_que_pagina)
                             },
                             style = if (pagina == null) Estilo.controloForte.copy(fontSize = 14.sp)
                             else Estilo.meta.copy(fontSize = 13.sp),
@@ -904,7 +934,7 @@ private fun PaginaLivro(
                         }
                     }
                     Spacer(Modifier.width(12.dp))
-                    Icon(Icons.Rounded.EditNote, "Atualizar a página onde vais", tint = Cores.ink3)
+                    Icon(Icons.Rounded.EditNote, stringResource(R.string.liv_atualizar_pagina), tint = Cores.ink3)
                 }
             }
 
@@ -913,19 +943,19 @@ private fun PaginaLivro(
             Spacer(Modifier.height(18.dp))
             FaixaNumeros(
                 listOfNotNull(
-                    resumo.dias?.let { it.toString() to if (resumo.lido) "dias" else "dias a ler" },
-                    palavras.size.toString() to if (palavras.size == 1) "palavra" else "palavras",
-                    resumo.sabidas.toString() to "já sabes",
+                    resumo.dias?.let { it.toString() to stringResource(if (resumo.lido) R.string.liv_dias else R.string.liv_dias_a_ler) },
+                    palavras.size.toString() to stringResource(if (palavras.size == 1) R.string.prog_palavra else R.string.prog_palavras),
+                    resumo.sabidas.toString() to stringResource(R.string.liv_ja_sabes),
                 )
             )
 
             // O que fazer agora, conforme o estado.
             Spacer(Modifier.height(16.dp))
-            val rever = if (palavras.size == 1) "Rever a palavra" else "Rever as ${palavras.size} palavras"
+            val rever = if (palavras.size == 1) stringResource(R.string.liv_rever_1) else stringResource(R.string.liv_rever_n, palavras.size)
             when (livro.estado) {
                 EstadoLeitura.SEM_LEITURA -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BotaoPrincipal("Estou a ler", { vm.comecarLivro(ficha.titulo) }, Modifier.weight(1f), altura = 50.dp)
-                    BotaoContornado("Já o li", aoAcabar, Modifier.weight(1f), altura = 50.dp)
+                    BotaoPrincipal(stringResource(R.string.liv_estou_a_ler), { vm.comecarLivro(ficha.titulo) }, Modifier.weight(1f), altura = 50.dp)
+                    BotaoContornado(stringResource(R.string.liv_ja_o_li), aoAcabar, Modifier.weight(1f), altura = 50.dp)
                 }
                 // A ler: rever em destaque; pausar e acabar lado a lado, por baixo.
                 EstadoLeitura.A_LER -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -933,13 +963,13 @@ private fun PaginaLivro(
                         BotaoPrincipal(rever, aoRever, Modifier.fillMaxWidth(), altura = 50.dp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BotaoContornado("Pausar leitura", { vm.pararLivro(ficha.titulo) }, Modifier.weight(1f), altura = 48.dp)
-                        BotaoContornado("Acabei de ler", aoAcabar, Modifier.weight(1f), altura = 48.dp)
+                        BotaoContornado(stringResource(R.string.liv_pausar), { vm.pararLivro(ficha.titulo) }, Modifier.weight(1f), altura = 48.dp)
+                        BotaoContornado(stringResource(R.string.liv_acabei), aoAcabar, Modifier.weight(1f), altura = 48.dp)
                     }
                 }
                 EstadoLeitura.PARADO -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BotaoPrincipal("Retomar", { vm.comecarLivro(ficha.titulo) }, Modifier.weight(1f), altura = 50.dp)
-                    BotaoContornado("Acabei de ler", aoAcabar, Modifier.weight(1f), altura = 50.dp)
+                    BotaoPrincipal(stringResource(R.string.liv_retomar), { vm.comecarLivro(ficha.titulo) }, Modifier.weight(1f), altura = 50.dp)
+                    BotaoContornado(stringResource(R.string.liv_acabei), aoAcabar, Modifier.weight(1f), altura = 50.dp)
                 }
                 EstadoLeitura.LIDO -> Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -952,7 +982,7 @@ private fun PaginaLivro(
                         onClick = aoPartilhar,
                         modifier = Modifier.size(50.dp).border(1.dp, Cores.line, CircleShape),
                     ) {
-                        Icon(Icons.Rounded.Share, "Partilhar o livro lido", tint = Cores.ink)
+                        Icon(Icons.Rounded.Share, stringResource(R.string.liv_partilhar_lido), tint = Cores.ink)
                     }
                 }
             }
@@ -960,15 +990,15 @@ private fun PaginaLivro(
             // As palavras, logo a seguir: são o centro da página.
             Spacer(Modifier.height(26.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Overline("Palavras", Modifier.weight(1f), cor = Cores.accentInk)
+                Overline(stringResource(R.string.liv_palavras), Modifier.weight(1f), cor = Cores.accentInk)
                 if (palavras.size > 1) {
-                    Text("a mais recente primeiro", style = Estilo.meta.copy(fontSize = 12.sp), color = Cores.ink3)
+                    Text(stringResource(R.string.liv_mais_recente), style = Estilo.meta.copy(fontSize = 12.sp), color = Cores.ink3)
                 }
             }
             Spacer(Modifier.height(4.dp))
             if (palavras.isEmpty()) {
                 Text(
-                    "Ainda nenhuma. Quando registares uma palavra, escolhe este livro.",
+                    stringResource(R.string.liv_nenhuma_palavra),
                     style = Estilo.texto, color = Cores.ink3,
                     modifier = Modifier.padding(vertical = 6.dp),
                 )
@@ -988,7 +1018,7 @@ private fun PaginaLivro(
                             Text(p.lemma, style = Estilo.linhaLema.copy(fontSize = 18.sp), color = Cores.ink)
                             if (p.lemma in custam) {
                                 Spacer(Modifier.width(8.dp))
-                                Pilula("ainda custa", fundo = Cores.sunk, cor = Cores.ink2)
+                                Pilula(stringResource(R.string.liv_ainda_custa), fundo = Cores.sunk, cor = Cores.ink2)
                             }
                         }
                         significados[p.lemma]?.let {
@@ -1000,7 +1030,7 @@ private fun PaginaLivro(
                     }
                     p.page?.let {
                         Spacer(Modifier.width(10.dp))
-                        Text("p. $it", style = Estilo.meta, color = Cores.ink3)
+                        Text(stringResource(R.string.liv_pagina, it), style = Estilo.meta, color = Cores.ink3)
                     }
                 }
                 HorizontalDivider(color = Cores.line.copy(alpha = 0.6f))
@@ -1008,7 +1038,7 @@ private fun PaginaLivro(
 
             // Sobre a leitura: as leituras, a nota, e o resto das ações.
             Spacer(Modifier.height(26.dp))
-            Overline("Sobre a leitura", cor = Cores.accentInk)
+            Overline(stringResource(R.string.liv_sobre_leitura), cor = Cores.accentInk)
             Spacer(Modifier.height(10.dp))
             val forma = RoundedCornerShape(16.dp)
             Column(
@@ -1028,17 +1058,17 @@ private fun PaginaLivro(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(textoDaLeitura(l), style = Estilo.texto, color = Cores.ink)
+                            Text(textoDaLeitura(textosLivros(), l), style = Estilo.texto, color = Cores.ink)
                             diasDeLeitura(l.iniciadaEm, l.terminadaEm)?.let {
-                                Text(if (it == 1) "1 dia" else "$it dias", style = Estilo.meta, color = Cores.ink3)
+                                Text(if (it == 1) stringResource(R.string.liv_1_dia) else stringResource(R.string.liv_n_dias, it), style = Estilo.meta, color = Cores.ink3)
                             }
                         }
-                        Icon(Icons.Rounded.EditNote, "Corrigir as datas", tint = Cores.ink3)
+                        Icon(Icons.Rounded.EditNote, stringResource(R.string.liv_corrigir_datas), tint = Cores.ink3)
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Cores.line)
                 }
                 Text(
-                    if (leituras.isEmpty()) "Acrescentar uma leitura" else "Acrescentar uma leitura antiga",
+                    stringResource(if (leituras.isEmpty()) R.string.liv_acrescentar_leitura else R.string.liv_acrescentar_antiga),
                     style = Estilo.controloForte.copy(fontSize = 14.sp),
                     color = Cores.accentInk,
                     modifier = Modifier
@@ -1048,7 +1078,7 @@ private fun PaginaLivro(
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Cores.line)
                 Text(
-                    ficha.nota ?: "Escreve uma nota sobre o livro.",
+                    ficha.nota ?: stringResource(R.string.liv_escreve_nota),
                     style = if (ficha.nota != null) Estilo.texto.copy(lineHeight = 1.45.em)
                     else Estilo.texto.copy(fontStyle = FontStyle.Italic),
                     color = if (ficha.nota != null) Cores.ink else Cores.ink3,
@@ -1059,7 +1089,7 @@ private fun PaginaLivro(
                 )
             }
             when (livro.estado) {
-                EstadoLeitura.LIDO -> TextoAcao("Voltar a ler") { vm.comecarLivro(ficha.titulo) }
+                EstadoLeitura.LIDO -> TextoAcao(stringResource(R.string.liv_voltar_a_ler)) { vm.comecarLivro(ficha.titulo) }
                 else -> {}
             }
         }
@@ -1105,20 +1135,20 @@ private fun DialogoPagina(
     AlertDialog(
         onDismissRequest = aoCancelar,
         containerColor = Cores.card,
-        title = { Text("Em que página vais?", style = Estilo.grupoTitulo.copy(fontSize = 22.sp), color = Cores.ink) },
+        title = { Text(stringResource(R.string.liv_que_pagina), style = Estilo.grupoTitulo.copy(fontSize = 22.sp), color = Cores.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Para saberes onde ias da próxima vez que pegares no livro.",
+                    stringResource(R.string.liv_para_saberes),
                     style = Estilo.ajuda, color = Cores.ink2,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampoFormulario(
-                        "Página", pagina, { novo -> pagina = novo.filter { it.isDigit() }.take(5) },
+                        stringResource(R.string.liv_campo_pagina), pagina, { novo -> pagina = novo.filter { it.isDigit() }.take(5) },
                         modifier = Modifier.weight(1f), numerico = true,
                     )
                     CampoFormulario(
-                        "De quantas", total, { novo -> total = novo.filter { it.isDigit() }.take(5) },
+                        stringResource(R.string.liv_campo_de_quantas), total, { novo -> total = novo.filter { it.isDigit() }.take(5) },
                         modifier = Modifier.weight(1f), numerico = true,
                     )
                 }
@@ -1129,13 +1159,13 @@ private fun DialogoPagina(
                 onClick = { p?.let { aoGuardar(it, total.toIntOrNull()?.takeIf { t -> t > 0 }) } },
                 enabled = p != null,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Guardar", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.comum_guardar), style = Estilo.controloForte) }
         },
         dismissButton = {
             TextButton(
                 onClick = aoCancelar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-            ) { Text("Cancelar", style = Estilo.controlo) }
+            ) { Text(stringResource(R.string.comum_cancelar), style = Estilo.controlo) }
         },
     )
 }
@@ -1188,6 +1218,7 @@ private fun DialogoFicha(
     aoMarcarPagina: ((titulo: String, pagina: Int) -> Unit)? = null,
 ) {
     val ambito = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalResources.current
     val f = livro?.ficha
     var ondeVou by rememberSaveable { mutableStateOf(paginaAtual?.toString().orEmpty()) }
     var titulo by rememberSaveable { mutableStateOf(f?.titulo.orEmpty()) }
@@ -1204,7 +1235,7 @@ private fun DialogoFicha(
         containerColor = Cores.card,
         title = {
             Text(
-                if (livro == null) "Adicionar livro" else "A ficha do livro",
+                stringResource(if (livro == null) R.string.liv_adicionar else R.string.liv_ficha),
                 style = Estilo.grupoTitulo.copy(fontSize = 22.sp),
                 color = Cores.ink,
             )
@@ -1215,17 +1246,17 @@ private fun DialogoFicha(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CampoFormulario(
-                    "Título", titulo, { titulo = it; conflito = null; erro = null },
+                    stringResource(R.string.liv_campo_titulo), titulo, { titulo = it; conflito = null; erro = null },
                     capitalizacao = KeyboardCapitalization.Words,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampoFormulario(
-                        "Autor", autor, { autor = it },
+                        stringResource(R.string.liv_campo_autor), autor, { autor = it },
                         modifier = Modifier.weight(1f),
                         capitalizacao = KeyboardCapitalization.Words,
                     )
                     CampoFormulario(
-                        "Páginas", paginas,
+                        stringResource(R.string.liv_campo_paginas), paginas,
                         { novo -> paginas = novo.filter { it.isDigit() }.take(5) },
                         modifier = Modifier.width(90.dp),
                         numerico = true,
@@ -1235,23 +1266,23 @@ private fun DialogoFicha(
                 // enquanto este for o livro em curso.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Língua do livro", style = Estilo.controlo.copy(fontSize = 15.sp),
+                        stringResource(R.string.liv_lingua_livro), style = Estilo.controlo.copy(fontSize = 15.sp),
                         color = Cores.ink, modifier = Modifier.weight(1f),
                     )
                     EscolhaLingua(lingua, Lingua.todas, { lingua = it })
                 }
                 if (livro != null && aoMarcarPagina != null) {
                     CampoFormulario(
-                        "Página onde vais", ondeVou,
+                        stringResource(R.string.liv_campo_onde_vais), ondeVou,
                         { novo -> ondeVou = novo.filter { it.isDigit() }.take(5) },
                         modifier = Modifier.width(160.dp),
                         numerico = true,
                     )
                 }
                 if (livro != null) {
-                    CampoFormulario("Nota", nota, { nota = it }, linhas = 3, placeholder = "Sobre o livro, para ti")
+                    CampoFormulario(stringResource(R.string.liv_campo_nota), nota, { nota = it }, linhas = 3, placeholder = stringResource(R.string.liv_nota_placeholder))
                     Text(
-                        "O título e o autor mudam também nas palavras deste livro.",
+                        stringResource(R.string.liv_titulo_muda),
                         style = Estilo.ajuda, color = Cores.ink2,
                     )
                 } else {
@@ -1269,16 +1300,15 @@ private fun DialogoFicha(
                                 checkedColor = Cores.accent, uncheckedColor = Cores.ink3, checkmarkColor = Cores.bg,
                             ),
                         )
-                        Text("Estou a lê-lo agora", style = Estilo.controlo.copy(fontSize = 15.sp), color = Cores.ink)
+                        Text(stringResource(R.string.liv_estou_a_le_lo), style = Estilo.controlo.copy(fontSize = 15.sp), color = Cores.ink)
                     }
                 }
                 conflito?.let { outro ->
                     Text(
-                        "Já tens um livro chamado \"$outro\". Queres juntar os dois? As palavras "
-                            + "e as leituras deste passam para esse.",
+                        stringResource(R.string.liv_ja_tens_chamado, outro),
                         style = Estilo.ajuda, color = Cores.ink2,
                     )
-                    TextoAcao("Juntar a \"$outro\"") { aoJuntarCom(outro) }
+                    TextoAcao(stringResource(R.string.liv_juntar_a, outro)) { aoJuntarCom(outro) }
                 }
                 erro?.let { Text(it, style = Estilo.ajuda, color = Cores.err) }
             }
@@ -1289,12 +1319,12 @@ private fun DialogoFicha(
                     val p = paginas.toIntOrNull()?.takeIf { it > 0 }
                     ambito.launch {
                         if (livro == null) {
-                            if (titulo.isBlank()) { erro = "Falta o título."; return@launch }
-                            if (!aoCriar(titulo, autor, p, comecar, lingua)) erro = "Já tens um livro com esse título."
+                            if (titulo.isBlank()) { erro = ctx.getString(R.string.liv_falta_titulo); return@launch }
+                            if (!aoCriar(titulo, autor, p, comecar, lingua)) erro = ctx.getString(R.string.liv_titulo_existe)
                         } else {
                             when (aoEditar(titulo, autor, p, nota, lingua)) {
                                 ResultadoFicha.TITULO_EXISTE -> conflito = titulo.trim()
-                                ResultadoFicha.TITULO_VAZIO -> erro = "Falta o título."
+                                ResultadoFicha.TITULO_VAZIO -> erro = ctx.getString(R.string.liv_falta_titulo)
                                 ResultadoFicha.FEITO -> {
                                     val novaPagina = ondeVou.toIntOrNull()?.takeIf { it > 0 }
                                     if (novaPagina != null && novaPagina != paginaAtual) {
@@ -1306,13 +1336,13 @@ private fun DialogoFicha(
                     }
                 },
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text(if (livro == null) "Adicionar" else "Guardar", style = Estilo.controloForte) }
+            ) { Text(stringResource(if (livro == null) R.string.comum_adicionar else R.string.comum_guardar), style = Estilo.controloForte) }
         },
         dismissButton = {
             TextButton(
                 onClick = aoCancelar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-            ) { Text("Cancelar", style = Estilo.controlo) }
+            ) { Text(stringResource(R.string.comum_cancelar), style = Estilo.controlo) }
         },
     )
 }
@@ -1331,12 +1361,12 @@ private fun DialogoJuntar(
         onDismissRequest = aoCancelar,
         containerColor = Cores.card,
         title = {
-            Text("Juntar a outro livro", style = Estilo.grupoTitulo.copy(fontSize = 22.sp), color = Cores.ink)
+            Text(stringResource(R.string.liv_juntar), style = Estilo.grupoTitulo.copy(fontSize = 22.sp), color = Cores.ink)
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Para quando o mesmo livro ficou com dois nomes (\"Os maias\" e \"Os Maias\").",
+                    stringResource(R.string.liv_juntar_texto),
                     style = Estilo.ajuda, color = Cores.ink2,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1359,9 +1389,8 @@ private fun DialogoJuntar(
                 destino?.let { d ->
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        (if (palavras == 1) "A palavra" else "As $palavras palavras")
-                            + " e as leituras de \"${livro.titulo}\" passam para \"${d.titulo}\", "
-                            + "e \"${livro.titulo}\" deixa de existir.",
+                        if (palavras == 1) stringResource(R.string.liv_juntar_1, livro.titulo, d.titulo)
+                        else stringResource(R.string.liv_juntar_n, livro.titulo, d.titulo, palavras),
                         style = Estilo.ajuda, color = Cores.ink,
                     )
                 }
@@ -1372,13 +1401,13 @@ private fun DialogoJuntar(
                 onClick = { destino?.let(aoJuntar) },
                 enabled = destino != null,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Juntar", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.liv_juntar_botao), style = Estilo.controloForte) }
         },
         dismissButton = {
             TextButton(
                 onClick = aoCancelar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-            ) { Text("Cancelar", style = Estilo.controlo) }
+            ) { Text(stringResource(R.string.comum_cancelar), style = Estilo.controlo) }
         },
     )
 }
@@ -1400,17 +1429,17 @@ internal fun DialogoResumoLivro(
         containerColor = Cores.card,
         title = {
             Text(
-                if (resumo.lido) "Acabaste \"$titulo\"" else "\"$titulo\"",
+                stringResource(if (resumo.lido) R.string.liv_acabaste else R.string.liv_titulo_aspas, titulo),
                 style = Estilo.grupoTitulo.copy(fontSize = 22.sp),
                 color = Cores.ink,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(frasesDoResumo(resumo), style = Estilo.texto.copy(lineHeight = 1.45.em), color = Cores.ink2)
+                Text(frasesDoResumo(textosLivros(), resumo), style = Estilo.texto.copy(lineHeight = 1.45.em), color = Cores.ink2)
                 if (resumo.aCustar.isNotEmpty()) {
                     Column {
-                        Text("Ainda custam", style = Estilo.rotulo.copy(fontSize = 13.sp), color = Cores.ink2)
+                        Text(stringResource(R.string.liv_ainda_custam), style = Estilo.rotulo.copy(fontSize = 13.sp), color = Cores.ink2)
                         Spacer(Modifier.height(4.dp))
                         Text(resumo.aCustar.joinToString(" · "), style = Estilo.corpo.copy(fontSize = 17.sp), color = Cores.ink)
                     }
@@ -1421,14 +1450,14 @@ internal fun DialogoResumoLivro(
             TextButton(
                 onClick = aoFechar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Fechar", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.comum_fechar), style = Estilo.controloForte) }
         },
         dismissButton = if (resumo.lido && aoPartilhar != null) {
             {
                 TextButton(
                     onClick = aoPartilhar,
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                ) { Text("Partilhar imagem", style = Estilo.controlo) }
+                ) { Text(stringResource(R.string.liv_partilhar_imagem), style = Estilo.controlo) }
             }
         } else null,
     )
@@ -1460,22 +1489,22 @@ private fun DialogoLeitura(
         containerColor = Cores.card,
         title = {
             Text(
-                if (leitura.id == 0L) "Uma leitura" else "Datas da leitura",
+                stringResource(if (leitura.id == 0L) R.string.liv_uma_leitura else R.string.liv_datas_leitura),
                 style = Estilo.grupoTitulo.copy(fontSize = 22.sp),
                 color = Cores.ink,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LinhaData("Comecei", inicio, "Sem data") { aEscolher = QualData.INICIO }
-                LinhaData("Acabei", fim, "Ainda a ler") { aEscolher = QualData.FIM }
-                if (fim != null) TextoAcao("Ainda não acabei") { fim = null }
+                LinhaData(stringResource(R.string.liv_comecei), inicio, stringResource(R.string.liv_sem_data)) { aEscolher = QualData.INICIO }
+                LinhaData(stringResource(R.string.liv_acabei_data), fim, stringResource(R.string.liv_ainda_a_ler)) { aEscolher = QualData.FIM }
+                if (fim != null) TextoAcao(stringResource(R.string.liv_ainda_nao_acabei)) { fim = null }
                 if (invalido) {
-                    Text("A data de fim é anterior à de início.", style = Estilo.ajuda, color = Cores.err)
+                    Text(stringResource(R.string.liv_data_invalida), style = Estilo.ajuda, color = Cores.err)
                 }
                 aoApagar?.let { apagar ->
                     Text(
-                        "Apagar esta leitura",
+                        stringResource(R.string.liv_apagar_leitura),
                         style = Estilo.controloForte.copy(fontSize = 14.sp),
                         color = Cores.err,
                         modifier = Modifier
@@ -1500,13 +1529,13 @@ private fun DialogoLeitura(
                 },
                 enabled = !invalido && (inicio != null || fim != null),
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Guardar", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.comum_guardar), style = Estilo.controloForte) }
         },
         dismissButton = {
             TextButton(
                 onClick = aoCancelar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-            ) { Text("Cancelar", style = Estilo.controlo) }
+            ) { Text(stringResource(R.string.comum_cancelar), style = Estilo.controlo) }
         },
     )
 
@@ -1529,13 +1558,13 @@ private fun DialogoLeitura(
                         aEscolher = null
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-                ) { Text("Escolher", style = Estilo.controloForte) }
+                ) { Text(stringResource(R.string.liv_escolher), style = Estilo.controloForte) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { aEscolher = null },
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                ) { Text("Cancelar", style = Estilo.controlo) }
+                ) { Text(stringResource(R.string.comum_cancelar), style = Estilo.controlo) }
             },
         ) {
             DatePicker(state = estadoData, showModeToggle = false)
@@ -1554,7 +1583,7 @@ private fun LinhaData(rotulo: String, dia: LocalDate?, semData: String, aoTocar:
     ) {
         Text(rotulo, style = Estilo.controlo.copy(fontSize = 15.sp), color = Cores.ink2, modifier = Modifier.width(80.dp))
         Text(
-            dia?.format(DIA_MES_ANO) ?: semData,
+            dia?.format(textosLivros().diaMesAno) ?: semData,
             style = Estilo.controloForte.copy(fontSize = 15.sp),
             color = if (dia != null) Cores.ink else Cores.ink3,
         )

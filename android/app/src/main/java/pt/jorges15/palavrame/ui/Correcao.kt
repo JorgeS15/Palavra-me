@@ -1,5 +1,7 @@
 package pt.jorges15.palavrame.ui
 
+import pt.jorges15.palavrame.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -119,7 +121,7 @@ internal fun DialogoSugerir(
         containerColor = Cores.card,
         title = {
             Text(
-                if (acecoes.isEmpty()) "Acrescentar um significado" else "Corrigir ou acrescentar",
+                stringResource(if (acecoes.isEmpty()) R.string.ent_acrescentar else R.string.ent_corrigir),
                 style = Estilo.grupoTitulo.copy(fontSize = 22.sp),
                 color = Cores.ink,
             )
@@ -130,10 +132,8 @@ internal fun DialogoSugerir(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    if (acecoes.isEmpty())
-                        "O que quer dizer \"$lemma\"? Fica para ti, e podes submetê-lo ao dicionário."
-                    else "Qual está errado ou antiquado? Ou falta o sentido em que a encontraste? "
-                        + "Fica para ti, e podes submetê-lo ao dicionário.",
+                    if (acecoes.isEmpty()) stringResource(R.string.sug_texto_novo, lemma)
+                    else stringResource(R.string.sug_texto),
                     style = Estilo.ajuda,
                     color = Cores.ink2,
                 )
@@ -144,26 +144,26 @@ internal fun DialogoSugerir(
                             selecionada = escolhida == i,
                             aoEscolher = { escolher(i) },
                             texto = "${a.ord}. ${a.definicao}",
-                            marca = if (corrigidaDe(a) != null) "corrigido por ti" else null,
+                            marca = if (corrigidaDe(a) != null) stringResource(R.string.sug_corrigido) else null,
                         )
                     }
                     OpcaoSugerir(
                         selecionada = acrescentar,
                         aoEscolher = { escolher(acecoes.size) },
-                        texto = "Falta um sentido",
-                        marca = if (significadoProprio != null) "o teu significado" else null,
+                        texto = stringResource(R.string.sug_falta_sentido),
+                        marca = if (significadoProprio != null) stringResource(R.string.sug_teu_significado) else null,
                     )
                     Spacer(Modifier.height(6.dp))
                 }
                 CampoFormulario(
                     when {
-                        acecoes.isEmpty() -> "Significado"
-                        acrescentar -> "O sentido que falta"
-                        else -> "Como devia ser"
+                        acecoes.isEmpty() -> stringResource(R.string.reg_significado)
+                        acrescentar -> stringResource(R.string.sug_sentido_falta)
+                        else -> stringResource(R.string.sug_como_devia)
                     },
                     texto, { texto = it },
                     linhas = 3,
-                    placeholder = if (acrescentar) "O sentido em que a encontraste" else "Ou o que está mal",
+                    placeholder = stringResource(if (acrescentar) R.string.sug_ph_sentido else R.string.sug_ph_mal),
                 )
             }
         },
@@ -179,13 +179,13 @@ internal fun DialogoSugerir(
                 },
                 enabled = texto.isNotBlank() || apagar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text(if (apagar) "Apagar" else "Guardar", style = Estilo.controloForte) }
+            ) { Text(stringResource(if (apagar) R.string.comum_apagar else R.string.comum_guardar), style = Estilo.controloForte) }
         },
         dismissButton = {
             TextButton(
                 onClick = aoFechar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-            ) { Text("Cancelar", style = Estilo.controlo) }
+            ) { Text(stringResource(R.string.comum_cancelar), style = Estilo.controlo) }
         },
     )
 }

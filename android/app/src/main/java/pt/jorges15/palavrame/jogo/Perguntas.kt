@@ -88,10 +88,11 @@ object Perguntas {
         escritaCerta(escrito, lemma) && escrito.trim().lowercase() != lemma.lowercase()
 
     /** A pista: a primeira letra e o tamanho ("Começa por "l", 8 letras"). */
-    fun pista(lemma: String): String {
+    fun pista(t: pt.jorges15.palavrame.Textos, lemma: String): String {
         val primeira = lemma.first().lowercase()
         val letras = lemma.count { it.isLetter() }
-        return "Começa por \"$primeira\", " + if (letras == 1) "1 letra" else "$letras letras"
+        return if (letras == 1) t.s(pt.jorges15.palavrame.R.string.pista_1_letra, primeira)
+        else t.s(pt.jorges15.palavrame.R.string.pista_letras, primeira, letras)
     }
 
     /** Uma definição curta demais não dá pergunta: a certa salta à vista. */

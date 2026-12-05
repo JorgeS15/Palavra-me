@@ -162,10 +162,12 @@ object Lembrete {
 
     fun criarCanal(context: Context) {
         // Sem verificar a versão: o minSdk é 26, e os canais existem desde aí.
+        // O nome do canal é o do sistema: muda de língua quando se volta a
+        // criar o canal (a cada lembrete), como o Android permite.
         val canal = NotificationChannel(
-            CANAL, "Revisão diária", NotificationManager.IMPORTANCE_DEFAULT
+            CANAL, context.getString(R.string.lembrete_canal), NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Palavras da tua coleção, nas horas que escolheste."
+            description = context.getString(R.string.lembrete_canal_desc)
         }
         context.getSystemService(NotificationManager::class.java)
             ?.createNotificationChannel(canal)
@@ -184,9 +186,6 @@ object Lembrete {
             ContextCompat.checkSelfPermission(
                 context, android.Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
-
-    const val TITULO_SEM_PALAVRA = "Tens uma palavra para rever"
-    private const val TEXTO_LEMBRETE = "Uma palavra da tua coleção, à espera."
 
     fun mostrar(context: Context, lemma: String, lingua: String = Lingua.PT) {
         if (!temPermissao(context)) return
@@ -217,16 +216,16 @@ object Lembrete {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         val semPalavra = base()
-            .setContentTitle(TITULO_SEM_PALAVRA)
-            .setContentText(TEXTO_LEMBRETE)
+            .setContentTitle(context.getString(R.string.lembrete_titulo_sem_palavra))
+            .setContentText(context.getString(R.string.lembrete_texto))
             .build()
 
         val notificacao = if (Preferencias.palavraNasNotificacoes(context)) {
             base()
                 // A palavra aparece; a definição não. Se a notificação
                 // respondesse à pergunta, não valia a pena abrir a app.
-                .setContentTitle("Ainda te lembras de \"$lemma\"?")
-                .setContentText(TEXTO_LEMBRETE)
+                .setContentTitle(context.getString(R.string.lembrete_titulo, lemma))
+                .setContentText(context.getString(R.string.lembrete_texto))
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(semPalavra)
                 .build()

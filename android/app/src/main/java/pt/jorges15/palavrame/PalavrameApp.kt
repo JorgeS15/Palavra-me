@@ -19,6 +19,12 @@ import java.util.zip.GZIPInputStream
 
 class PalavrameApp : Application() {
 
+    // A língua escolhida em Definições, antes do Android 13 (ver `LinguaDaApp`):
+    // é deste contexto que os lembretes tiram os textos.
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(LinguaDaApp.contexto(base))
+    }
+
     /**
      * Onde vive o dicionário de cada língua. Fica na pasta privada da app e
      * não nos assets porque a base tem 200 MB e porque o plano quer poder
@@ -155,9 +161,9 @@ class PalavrameApp : Application() {
                 ResultadoImportacao.Erro(
                     when {
                         e is java.io.FileNotFoundException ->
-                            "O APK não traz o ${assetDicionario(lingua)}.\n\nAssets: ${listaDeAssets()}"
+                            getString(R.string.inst_apk_sem, assetDicionario(lingua)) + "\n\nAssets: ${listaDeAssets()}"
                         eFaltaDeEspaco(e) -> mensagemDeEspaco(destino, lingua)
-                        else -> e.message ?: "Falhou a instalação."
+                        else -> e.message ?: getString(R.string.inst_falhou)
                     }
                 )
             }
@@ -216,7 +222,7 @@ class PalavrameApp : Application() {
                 contentResolver.openInputStream(origem)?.use { entrada ->
                     temporario.outputStream().use { saida -> entrada.copyTo(saida, 1 shl 20) }
                 } ?: return@withContext ResultadoImportacao.Erro(
-                    "Não consegui abrir o ficheiro escolhido."
+                    getString(R.string.inst_nao_abri_ficheiro)
                 )
 
                 trocar(temporario, lingua = null)
@@ -224,7 +230,7 @@ class PalavrameApp : Application() {
                 temporario.delete()
                 ResultadoImportacao.Erro(
                     if (eFaltaDeEspaco(e)) mensagemDeEspaco(ficheiroDicionario, Lingua.PT)
-                    else e.message ?: "Falhou a cópia."
+                    else e.message ?: getString(R.string.inst_falhou_copia)
                 )
             }
         }
@@ -250,13 +256,11 @@ class PalavrameApp : Application() {
         candidato?.fechar()
         if (versao == null || daBase == null) {
             temporario.delete()
-            return ResultadoImportacao.Erro(
-                "Esse ficheiro não parece um dicionário do Palavra-me."
-            )
+            return ResultadoImportacao.Erro(getString(R.string.inst_nao_e_dicionario))
         }
         if (lingua != null && lingua != daBase) {
             temporario.delete()
-            return ResultadoImportacao.Erro("Esse dicionário é de outra língua.")
+            return ResultadoImportacao.Erro(getString(R.string.inst_outra_lingua))
         }
         val destino = ficheiroDe(daBase)
         dicionarios.remove(daBase)?.fechar()
@@ -269,10 +273,10 @@ class PalavrameApp : Application() {
             temporario.delete()
             // A antiga ficou onde estava: volta a abrir-se, para a app seguir.
             abrirDicionario(daBase)
-            return ResultadoImportacao.Erro("Não consegui guardar a base nova.")
+            return ResultadoImportacao.Erro(getString(R.string.inst_nao_guardei))
         }
         return if (abrirDicionario(daBase)) ResultadoImportacao.Feito(versao, daBase)
-        else ResultadoImportacao.Erro("A base foi copiada mas não abriu.")
+        else ResultadoImportacao.Erro(getString(R.string.inst_nao_abriu))
     }
 
     private fun temporarioDe(destino: File) = File(destino.parentFile, "${destino.name}.a-copiar")
@@ -326,14 +330,12 @@ class PalavrameApp : Application() {
         val mb = { b: Long -> (b + (1 shl 20) - 1) shr 20 }
         val livre = destino.parentFile?.usableSpace
         val pedido = precisa ?: tamanhoDoDicionarioEmpacotado(lingua)?.plus(FOLGA)
-        return buildString {
-            append("Falta espaço no telemóvel para atualizar o dicionário")
-            if (lingua != Lingua.PT) append(" de ${Lingua.nome(lingua).lowercase()}")
-            if (pedido != null && livre != null) {
-                append(": são precisos cerca de ${mb(pedido)} MB livres e há ${mb(livre)} MB")
-            }
-            append(". Liberta algum espaço e volta a abrir a app.")
-        }
+        return listOfNotNull(
+            if (lingua == Lingua.PT) getString(R.string.inst_sem_espaco)
+            else getString(R.string.inst_sem_espaco_de, getString(Lingua.nomeNaFrase(lingua))),
+            if (pedido != null && livre != null) getString(R.string.inst_espaco_mb, mb(pedido), mb(livre)) else null,
+            getString(R.string.inst_liberta),
+        ).joinToString(" ")
     }
 
     /** Um erro de escrita por disco cheio (o Android diz ENOSPC). */

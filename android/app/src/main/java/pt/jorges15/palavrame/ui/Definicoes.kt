@@ -46,7 +46,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import pt.jorges15.palavrame.BuildConfig
+import pt.jorges15.palavrame.LinguaDaApp
 import pt.jorges15.palavrame.PalavrameApp
+import pt.jorges15.palavrame.R
+import pt.jorges15.palavrame.Textos
+import pt.jorges15.palavrame.textos
+import androidx.compose.ui.res.stringResource
+import android.app.Activity
 import pt.jorges15.palavrame.ResultadoImportacao
 import pt.jorges15.palavrame.data.Anki
 import pt.jorges15.palavrame.data.Backup
@@ -83,6 +89,7 @@ fun EcraDefinicoes(
     val app = context.applicationContext as PalavrameApp
     val ambito = rememberCoroutineScope()
     val tema by preferencias.tema.collectAsState()
+    val tx = context.textos()
 
     var mensagemBackup by remember { mutableStateOf<String?>(null) }
 
@@ -102,8 +109,8 @@ fun EcraDefinicoes(
                     app.utilizador.correcoes().todas(),
                 )
             ) {
-                is Backup.Resultado.Feito -> "Exportadas ${r.novas} palavras."
-                is Backup.Resultado.Erro -> "Falhou: ${r.motivo}"
+                is Backup.Resultado.Feito -> tx.s(R.string.def_exportadas, r.novas)
+                is Backup.Resultado.Erro -> tx.s(R.string.comum_falhou, r.motivo)
             }
         }
     }
@@ -117,17 +124,16 @@ fun EcraDefinicoes(
         ambito.launch {
             val palavras = app.utilizador.palavras().todasAgora()
             mensagemBackup = when (val r = Anki.exportar(context, destino, palavras, app::dicionario)) {
-                is Backup.Resultado.Feito -> buildString {
-                    append(if (r.novas == 1) "Exportada 1 palavra" else "Exportadas ${r.novas} palavras")
-                    append(" para o Anki. Abre o ficheiro com o AnkiDroid, ou no Anki: Ficheiro, Importar.")
-                    if (r.repetidas > 0) {
-                        append(
-                            if (r.repetidas == 1) " 1 ficou de fora, por não ter significado."
-                            else " ${r.repetidas} ficaram de fora, por não terem significado."
-                        )
-                    }
-                }
-                is Backup.Resultado.Erro -> "Falhou: ${r.motivo}"
+                is Backup.Resultado.Feito -> listOfNotNull(
+                    if (r.novas == 1) tx.s(R.string.anki_exportada_1) else tx.s(R.string.anki_exportadas, r.novas),
+                    tx.s(R.string.anki_como_abrir),
+                    when (r.repetidas) {
+                        0 -> null
+                        1 -> tx.s(R.string.anki_fora_1)
+                        else -> tx.s(R.string.anki_fora, r.repetidas)
+                    },
+                ).joinToString(" ")
+                is Backup.Resultado.Erro -> tx.s(R.string.comum_falhou, r.motivo)
             }
         }
     }
@@ -154,13 +160,11 @@ fun EcraDefinicoes(
                 }
             ) {
                 is Backup.Resultado.Feito -> buildString {
-                    append("Importadas ${r.novas} palavras")
-                    if (r.repetidas > 0) {
-                        append("; ${r.repetidas} já estavam na coleção e ficaram como estavam")
-                    }
+                    append(tx.s(R.string.def_importadas, r.novas))
+                    if (r.repetidas > 0) append(tx.s(R.string.def_importadas_repetidas, r.repetidas))
                     append(".")
                 }
-                is Backup.Resultado.Erro -> "Falhou: ${r.motivo}"
+                is Backup.Resultado.Erro -> tx.s(R.string.comum_falhou, r.motivo)
             }
         }
     }
@@ -190,22 +194,24 @@ fun EcraDefinicoes(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
         ) {
-            Text("Definições", style = Estilo.tituloEcra, color = Cores.ink)
+            Text(stringResource(R.string.def_titulo), style = Estilo.tituloEcra, color = Cores.ink)
 
-            Seccao("Aspeto")
+            Seccao(stringResource(R.string.def_sec_aspeto))
             SeccaoAspeto(preferencias, tema, abertaDeInicio = aspetoAberto)
 
-            Seccao("Rever")
+            Seccao(stringResource(R.string.def_sec_lingua))
+            GrupoCartao { SeccaoLingua() }
+
+            Seccao(stringResource(R.string.def_sec_rever))
             GrupoCartao { SeccaoJogo(preferencias) }
             Spacer(Modifier.height(12.dp))
             GrupoCartao { LinhaEscrever(preferencias) }
 
-            Seccao("As minhas palavras")
+            Seccao(stringResource(R.string.def_sec_palavras))
             GrupoCartao {
                 Column(Modifier.padding(18.dp)) {
                     Text(
-                        "Faz uma cópia de segurança das tuas palavras, para não as "
-                            + "perderes se mudares de telemóvel.",
+                        stringResource(R.string.def_copia_ajuda),
                         style = Estilo.ajuda,
                         color = Cores.ink2,
                     )
@@ -214,13 +220,13 @@ fun EcraDefinicoes(
                     // letra aumentada, o texto dos botões ficava cortado.
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         BotaoContornado(
-                            "Exportar cópia",
+                            stringResource(R.string.def_exportar_copia),
                             { exportador.launch(Backup.nomeSugerido()) },
                             icone = Icons.Rounded.Upload,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         BotaoContornado(
-                            "Importar cópia",
+                            stringResource(R.string.def_importar_copia),
                             // Aceita qualquer tipo: há gestores de ficheiros que
                             // não atribuem application/json a um .json, e nesses
                             // o seletor mostrava a cópia a cinzento.
@@ -231,7 +237,7 @@ fun EcraDefinicoes(
                         // Para rever no Anki ou no AnkiDroid. Exportar outra vez
                         // atualiza as notas que já lá estão, sem as repetir.
                         BotaoContornado(
-                            "Exportar para Anki",
+                            stringResource(R.string.def_exportar_anki),
                             { exportadorAnki.launch(Anki.nomeSugerido()) },
                             icone = Icons.Rounded.Upload,
                             modifier = Modifier.fillMaxWidth(),
@@ -244,17 +250,18 @@ fun EcraDefinicoes(
                 }
             }
 
-            Seccao("Contribuir")
+            Seccao(stringResource(R.string.def_sec_contribuir))
             GrupoCartao {
                 // Tudo o que se guardou em "Corrigir ou acrescentar", e as
                 // palavras registadas que o dicionário não tem, à espera de ir
                 // por email (1.30; antes, "Submeter por mail", só as palavras).
                 LinhaGrupo(
-                    "Submeter ao dicionário",
-                    subtitulo = if (porEnviar == 0)
-                        "Palavras novas, sentidos e correções que guardares ficam aqui."
-                    else if (porEnviar == 1) "1 sugestão por submeter."
-                    else "$porEnviar sugestões por submeter.",
+                    stringResource(R.string.def_submeter),
+                    subtitulo = when (porEnviar) {
+                        0 -> stringResource(R.string.def_submeter_vazio)
+                        1 -> stringResource(R.string.def_submeter_1)
+                        else -> stringResource(R.string.def_submeter_n, porEnviar)
+                    },
                     aoTocar = { mostrarSubmissao = true },
                     direita = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -274,12 +281,12 @@ fun EcraDefinicoes(
                 }
             }
 
-            Seccao("Sobre")
+            Seccao(stringResource(R.string.def_sec_sobre))
             GrupoCartao {
                 // O tutorial da primeira abertura, para rever quando se quiser.
                 LinhaGrupo(
-                    "Como funciona",
-                    subtitulo = "Procurar, guardar, corrigir, os livros e a revisão, em cinco ecrãs.",
+                    stringResource(R.string.def_como_funciona),
+                    subtitulo = stringResource(R.string.def_como_funciona_sub),
                     aoTocar = { verTutorial = true },
                     direita = { Chevron() },
                 )
@@ -287,8 +294,8 @@ fun EcraDefinicoes(
                 // Abre a página da app na Play Store (como o pedido à 5.ª
                 // palavra). Quem avalia por aqui deixa de receber esse pedido.
                 LinhaGrupo(
-                    "Avaliar na Play Store",
-                    subtitulo = "Ajuda outros leitores a encontrar a app.",
+                    stringResource(R.string.def_avaliar),
+                    subtitulo = stringResource(R.string.def_avaliar_sub),
                     aoTocar = {
                         abrirNaPlayStore(context)
                         preferencias.terminarPedidosDeAvaliacao()
@@ -299,21 +306,21 @@ fun EcraDefinicoes(
                 // O dicionário e as licenças têm um ecrã só deles: são
                 // informação que se consulta uma vez.
                 LinhaGrupo(
-                    "Dicionário e licenças",
+                    stringResource(R.string.def_licencas),
                     aoTocar = aoAbrirLicencas,
                     direita = { Chevron() },
                 )
                 DivisoriaGrupo()
                 LinhaGrupo(
-                    "Contactar por email",
-                    subtitulo = "Sugestões, problemas ou ajuda.",
+                    stringResource(R.string.def_contactar),
+                    subtitulo = stringResource(R.string.def_contactar_sub),
                     aoTocar = {
                         // Espaço para a mensagem em cima; a versão da app e a
                         // data do dicionário vão no fundo, para saber de que
                         // build veio o contacto (como na submissão de palavras).
                         val intent = intentEmail(
                             para = CONTACTO_EMAIL,
-                            assunto = "Palavra-me: contacto",
+                            assunto = tx.s(R.string.def_contacto_assunto),
                             corpo = "\n\n" + linhaVersao(
                                 BuildConfig.VERSION_NAME, app.dicionario?.construidoEm,
                             ),
@@ -321,7 +328,7 @@ fun EcraDefinicoes(
                         mensagem = try {
                             context.startActivity(intent); null
                         } catch (e: Exception) {
-                            "Não encontrei uma app de email neste telemóvel."
+                            tx.s(R.string.comum_sem_email)
                         }
                     },
                     direita = { Chevron() },
@@ -335,14 +342,14 @@ fun EcraDefinicoes(
                 // A versão no fim: é informação, não uma ação.
                 DivisoriaGrupo()
                 LinhaGrupo(
-                    "Versão da app",
+                    stringResource(R.string.def_versao),
                     direita = {
                         Text(BuildConfig.VERSION_NAME, style = Estilo.texto, color = Cores.ink2)
                     },
                 )
             }
 
-            Seccao("Avançado")
+            Seccao(stringResource(R.string.def_sec_avancado))
             GrupoCartao { SeccaoDesenvolvedor(preferencias) }
         }
     }
@@ -360,7 +367,7 @@ fun EcraDefinicoes(
                             app.utilizador.correcoes().porEnviar().size
                     }
                 } else {
-                    mensagemFalta = "Não encontrei uma app de email neste telemóvel."
+                    mensagemFalta = tx.s(R.string.comum_sem_email)
                 }
             },
         )
@@ -405,22 +412,22 @@ private fun SeccaoAspeto(preferencias: Preferencias, tema: Tema, abertaDeInicio:
             Column(Modifier.weight(1f)) {
                 Text(
                     listOf(
-                        if (tema == Tema.SISTEMA) "Sistema" else tema.etiqueta,
-                        paleta.nome,
-                        letra.nome,
+                        stringResource(tema.etiqueta),
+                        stringResource(paleta.nome),
+                        stringResource(letra.nome),
                     ).joinToString(" · "),
                     style = Estilo.corpo.copy(fontSize = 16.sp),
                     color = Cores.ink,
                 )
                 Text(
-                    "Modo, cores e letra",
+                    stringResource(R.string.def_aspeto_resumo),
                     style = Estilo.ajuda.copy(fontSize = 12.5.sp),
                     color = Cores.ink2,
                 )
             }
             Icon(
                 if (aberta) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = if (aberta) "Ocultar o aspeto" else "Mostrar o aspeto",
+                contentDescription = stringResource(if (aberta) R.string.def_aspeto_ocultar else R.string.def_aspeto_mostrar),
                 tint = Cores.ink3,
             )
         }
@@ -445,7 +452,7 @@ private fun AspetoAberto(
         // O modo. "Como o telemóvel" encurta-se para "Sistema": não cabia, e
         // ao lado de "Claro" e "Escuro" percebe-se.
         Segmentado(
-            Tema.entries.map { if (it == Tema.SISTEMA) "Sistema" else it.etiqueta },
+            Tema.entries.map { stringResource(it.etiqueta) },
             selecionado = Tema.entries.indexOf(tema),
             aoEscolher = { preferencias.definirTema(Tema.entries[it]) },
             icones = Tema.entries.map {
@@ -459,12 +466,12 @@ private fun AspetoAberto(
         )
 
         Column {
-            Text("Cores", style = Estilo.rotulo.copy(fontSize = 13.sp), color = Cores.ink2)
+            Text(stringResource(R.string.def_cores), style = Estilo.rotulo.copy(fontSize = 13.sp), color = Cores.ink2)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PaletaId.entries.forEach { id ->
                     AmostraPaleta(
-                        nome = id.nome,
+                        nome = stringResource(id.nome),
                         // Cada amostra nas cores da sua paleta, no modo em uso.
                         p = Paletas.de(id, escuro),
                         ativa = id == paleta,
@@ -476,7 +483,7 @@ private fun AspetoAberto(
         }
 
         Column {
-            Text("Letra", style = Estilo.rotulo.copy(fontSize = 13.sp), color = Cores.ink2)
+            Text(stringResource(R.string.def_letra), style = Estilo.rotulo.copy(fontSize = 13.sp), color = Cores.ink2)
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LetraId.entries.forEach { id ->
@@ -486,7 +493,7 @@ private fun AspetoAberto(
         }
 
         Text(
-            "As cores e a letra aplicam-se a toda a app e às imagens de partilha.",
+            stringResource(R.string.def_aspeto_nota),
             style = Estilo.ajuda.copy(fontSize = 12.5.sp, lineHeight = 1.45.em),
             color = Cores.ink2,
         )
@@ -579,7 +586,7 @@ private fun LinhaLetra(id: LetraId, ativa: Boolean, aoTocar: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "lôbrego",
+            stringResource(R.string.letra_amostra),
             style = TextStyle(
                 fontFamily = estilosDe(id).leitura, fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em,
@@ -590,8 +597,8 @@ private fun LinhaLetra(id: LetraId, ativa: Boolean, aoTocar: () -> Unit) {
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(id.nome, style = Estilo.controloForte.copy(fontSize = 14.5.sp), color = Cores.ink)
-            Text(id.descricao, style = Estilo.ajuda.copy(fontSize = 12.5.sp), color = Cores.ink2)
+            Text(stringResource(id.nome), style = Estilo.controloForte.copy(fontSize = 14.5.sp), color = Cores.ink)
+            Text(stringResource(id.descricao), style = Estilo.ajuda.copy(fontSize = 12.5.sp), color = Cores.ink2)
         }
         Spacer(Modifier.width(8.dp))
         // O rádio: anel grosso de destaque quando ativo, fino quando não.
@@ -620,6 +627,7 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
     val desenvolvedor by preferencias.modoDesenvolvedor.collectAsState()
     val app = context.applicationContext as PalavrameApp
     val ambito = rememberCoroutineScope()
+    val tx = context.textos()
     var aInstalar by remember { mutableStateOf(false) }
     var mensagem by remember { mutableStateOf<String?>(null) }
     var porInstalar by remember { mutableStateOf(app.linguasPorInstalar()) }
@@ -634,8 +642,8 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
         ambito.launch {
             mensagem = when (val r = app.importarDicionario(uri)) {
                 is ResultadoImportacao.Feito ->
-                    "Instalado o dicionário de ${Lingua.nome(r.lingua).lowercase()}."
-                is ResultadoImportacao.Erro -> "Falhou: ${r.motivo}"
+                    tx.s(R.string.lic_instalado_de, tx.s(Lingua.nomeNaFrase(r.lingua)))
+                is ResultadoImportacao.Erro -> tx.s(R.string.comum_falhou, r.motivo)
             }
             aInstalar = false
             instaladas = app.linguasInstaladas()
@@ -652,37 +660,40 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
             ) {
-                Text("Dicionário e licenças", style = Estilo.tituloEcra, color = Cores.ink)
+                Text(stringResource(R.string.def_licencas), style = Estilo.tituloEcra, color = Cores.ink)
 
                 // Um bloco por língua instalada; o português sempre, mesmo vazio.
                 for (lingua in (listOf(Lingua.PT) + instaladas).distinct()) {
-                    Seccao(if (lingua == Lingua.PT) "Dicionário" else "Dicionário de ${Lingua.nome(lingua).lowercase()}")
+                    Seccao(
+                        if (lingua == Lingua.PT) stringResource(R.string.lic_dicionario)
+                        else stringResource(R.string.lic_dicionario_de, stringResource(Lingua.nomeNaFrase(lingua)))
+                    )
                     val d = app.dicionario(lingua)
                     GrupoCartao {
-                        Linha("Construído em", d?.construidoEm?.take(10) ?: "-")
+                        Linha(stringResource(R.string.lic_construido), d?.construidoEm?.take(10) ?: "-")
                         DivisoriaGrupo()
-                        Linha("Lemas", d?.totalLemas?.let { "%,d".format(it) } ?: "-")
+                        Linha(stringResource(R.string.lic_lemas), d?.totalLemas?.let { "%,d".format(it) } ?: "-")
                         DivisoriaGrupo()
-                        Linha("Aceções", d?.totalAcecoes?.let { "%,d".format(it) } ?: "-")
+                        Linha(stringResource(R.string.lic_acecoes), d?.totalAcecoes?.let { "%,d".format(it) } ?: "-")
                         DivisoriaGrupo()
-                        Linha("Formas flexionadas", d?.totalFormas?.let { "%,d".format(it) } ?: "-")
+                        Linha(stringResource(R.string.lic_formas), d?.totalFormas?.let { "%,d".format(it) } ?: "-")
                         DivisoriaGrupo()
-                        Linha("Exemplos", d?.totalExemplos?.let { "%,d".format(it) } ?: "-")
+                        Linha(stringResource(R.string.lic_exemplos), d?.totalExemplos?.let { "%,d".format(it) } ?: "-")
                     }
                 }
 
                 if (porInstalar.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     BotaoPrincipal(
-                        if (aInstalar) "A instalar…" else "Instalar o dicionário da app",
+                        stringResource(if (aInstalar) R.string.lic_a_instalar else R.string.lic_instalar),
                         {
                             aInstalar = true
                             ambito.launch {
                                 val falhas = porInstalar.mapNotNull { l ->
                                     (app.instalarDicionarioEmpacotado(l) as? ResultadoImportacao.Erro)?.motivo
                                 }
-                                mensagem = if (falhas.isEmpty()) "Instalado. Fecha e volta a abrir a app."
-                                    else "Falhou: ${falhas.first()}"
+                                mensagem = if (falhas.isEmpty()) tx.s(R.string.lic_instalado_reabrir)
+                                    else tx.s(R.string.comum_falhou, falhas.first())
                                 aInstalar = false
                                 porInstalar = app.linguasPorInstalar()
                                 instaladas = app.linguasInstaladas()
@@ -695,7 +706,7 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
                 if (desenvolvedor) {
                     Spacer(Modifier.height(12.dp))
                     BotaoContornado(
-                        "Instalar um ficheiro de dicionário",
+                        stringResource(R.string.lic_instalar_ficheiro),
                         { if (!aInstalar) seletor.launch(arrayOf("*/*")) },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -711,8 +722,8 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
                     val fontes = app.dicionario(lingua)?.fontes().orEmpty()
                     if (fontes.isEmpty()) continue
                     Seccao(
-                        if (instaladas.size == 1) "Fontes"
-                        else "Fontes: ${Lingua.nome(lingua).lowercase()}"
+                        if (instaladas.size == 1) stringResource(R.string.lic_fontes)
+                        else stringResource(R.string.lic_fontes_de, stringResource(Lingua.nomeNaFrase(lingua)))
                     )
                     GrupoCartao {
                         fontes.forEachIndexed { i, fonte ->
@@ -723,8 +734,7 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Cada dicionário deriva das suas fontes e é distribuído sob "
-                        + "CC BY-SA, como elas exigem.",
+                    stringResource(R.string.lic_cc),
                     style = Estilo.ajuda,
                     color = Cores.ink2,
                 )
@@ -732,7 +742,7 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
                 // As letras vão dentro da app, sem descarregar nada. A licença
                 // OFL pede que o texto dela as acompanhe: está nos assets
                 // (licencas/OFL-*.txt) e no NOTICE do repositório.
-                Seccao("Tipografia")
+                Seccao(stringResource(R.string.lic_tipografia))
                 GrupoCartao {
                     LinhaGrupo("Literata", subtitulo = "SIL Open Font License 1.1")
                     DivisoriaGrupo()
@@ -756,9 +766,8 @@ fun EcraLicencas(preferencias: Preferencias, aoVoltar: () -> Unit) {
 private fun LinhaEscrever(preferencias: Preferencias) {
     val ligado by preferencias.escreverAPalavra.collectAsState()
     LinhaGrupo(
-        "Escrever a palavra",
-        subtitulo = "Nas palavras que já acertas, às vezes mostra-se a definição "
-            + "e escreves tu a palavra. É mais difícil, e ajuda a fixá-la.",
+        stringResource(R.string.def_escrever),
+        subtitulo = stringResource(R.string.def_escrever_sub),
         direita = { SwitchPalavra(ligado) { preferencias.definirEscreverAPalavra(it) } },
     )
 }
@@ -805,9 +814,8 @@ private fun SeccaoJogo(preferencias: Preferencias) {
     }
 
     LinhaGrupo(
-        "Lembretes",
-        subtitulo = "Uma palavra da tua coleção, para responderes numa pausa. "
-            + "Se não houver nada a rever, não te incomoda.",
+        stringResource(R.string.def_lembretes),
+        subtitulo = stringResource(R.string.def_lembretes_sub),
         direita = {
             SwitchPalavra(ligado) { querLigar ->
                 if (!querLigar) {
@@ -826,16 +834,8 @@ private fun SeccaoJogo(preferencias: Preferencias) {
     // Recusada agora, ou retirada depois no sistema com os lembretes ligados:
     // os lembretes não chegam, e diz-se, com o atalho para resolver.
     val aviso = when {
-        // Entre parênteses: num ramo do `when`, uma linha começada por "+"
-        // seria lida como uma instrução nova e não como a continuação.
-        recusada && !ligado -> (
-            "Sem autorização para notificações, os lembretes não podem chegar. "
-                + "Podes dá-la nas definições da app, ou rever à mão no ecrã inicial."
-            )
-        ligado && !notificacoesAtivas -> (
-            "As notificações da Palavra-me estão desligadas no telemóvel, por isso "
-                + "os lembretes não estão a chegar."
-            )
+        recusada && !ligado -> stringResource(R.string.def_aviso_recusada)
+        ligado && !notificacoesAtivas -> stringResource(R.string.def_aviso_desligadas)
         else -> null
     }
     if (aviso != null) {
@@ -850,7 +850,7 @@ private fun SeccaoJogo(preferencias: Preferencias) {
                 },
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Abrir definições das notificações", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.def_abrir_notificacoes), style = Estilo.controloForte) }
         }
     }
 
@@ -858,10 +858,10 @@ private fun SeccaoJogo(preferencias: Preferencias) {
 
     DivisoriaGrupo()
     LinhaGrupo(
-        "Por dia",
+        stringResource(R.string.def_por_dia),
         direita = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BotaoPasso(Icons.Rounded.Remove, "Menos um", quantos > 1) {
+                BotaoPasso(Icons.Rounded.Remove, stringResource(R.string.def_menos_um), quantos > 1) {
                     preferencias.definirQuantosPorDia(quantos - 1); reagendar()
                 }
                 Text(
@@ -871,7 +871,7 @@ private fun SeccaoJogo(preferencias: Preferencias) {
                     modifier = Modifier.widthIn(min = 36.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                BotaoPasso(Icons.Rounded.Add, "Mais um", quantos < Preferencias.MAX_POR_DIA) {
+                BotaoPasso(Icons.Rounded.Add, stringResource(R.string.def_mais_um), quantos < Preferencias.MAX_POR_DIA) {
                     preferencias.definirQuantosPorDia(quantos + 1); reagendar()
                 }
             }
@@ -880,31 +880,34 @@ private fun SeccaoJogo(preferencias: Preferencias) {
     DivisoriaGrupo()
     Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Entre as", style = Estilo.controlo.copy(fontSize = 16.sp), color = Cores.ink)
+            Text(stringResource(R.string.def_entre_as), style = Estilo.controlo.copy(fontSize = 16.sp), color = Cores.ink)
             Spacer(Modifier.width(8.dp))
             ChipHora(inicio) { aEscolher = Extremo.INICIO }
             Spacer(Modifier.width(8.dp))
-            Text("e as", style = Estilo.controlo.copy(fontSize = 16.sp), color = Cores.ink)
+            Text(stringResource(R.string.def_e_as), style = Estilo.controlo.copy(fontSize = 16.sp), color = Cores.ink)
             Spacer(Modifier.width(8.dp))
             ChipHora(fim) { aEscolher = Extremo.FIM }
         }
         Spacer(Modifier.height(10.dp))
         // Mostrar as horas calculadas evita a pergunta óbvia ("3 entre as 8h e
         // as 22h dá a que horas?") e torna a regra visível em vez de mágica.
+        val horaCurta = stringResource(R.string.def_hora_curta)
         Text(
-            "Vais receber " + horasDosLembretes(quantos, inicio, fim)
-                .joinToString(", ") { "%02dh".format(it) } + ".",
+            stringResource(
+                R.string.def_vais_receber,
+                horasDosLembretes(quantos, inicio, fim).joinToString(", ") { horaCurta.format("%02d".format(it)) },
+            ),
             style = Estilo.ajuda,
             color = Cores.ink2,
         )
     }
     DivisoriaGrupo()
     LinhaGrupo(
-        "Mostrar a palavra",
+        stringResource(R.string.def_mostrar_palavra),
         subtitulo = if (comPalavra) {
-            "\"Ainda te lembras de ...?\" No ecrã bloqueado, a palavra fica sempre escondida."
+            stringResource(R.string.def_mostrar_palavra_sim)
         } else {
-            "\"${Lembrete.TITULO_SEM_PALAVRA}\". A palavra só aparece ao abrir."
+            stringResource(R.string.def_mostrar_palavra_nao, stringResource(R.string.lembrete_titulo_sem_palavra))
         },
         direita = { SwitchPalavra(comPalavra) { preferencias.definirPalavraNasNotificacoes(it) } },
     )
@@ -915,9 +918,7 @@ private fun SeccaoJogo(preferencias: Preferencias) {
     // as definições da app, onde a bateria se põe em "Sem restrições".
     Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)) {
         Text(
-            "Não recebes os lembretes? O telemóvel pode estar a poupar bateria à "
-                + "custa da app. Nas definições da app, põe a bateria em "
-                + "\"Sem restrições\".",
+            stringResource(R.string.def_bateria),
             style = Estilo.ajuda,
             color = Cores.ink2,
         )
@@ -932,7 +933,7 @@ private fun SeccaoJogo(preferencias: Preferencias) {
             },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-        ) { Text("Abrir definições da app", style = Estilo.controloForte) }
+        ) { Text(stringResource(R.string.def_abrir_app), style = Estilo.controloForte) }
     }
 
     aEscolher?.let { extremo ->
@@ -994,7 +995,7 @@ private fun EscolherHora(atual: Int, aoFechar: () -> Unit, aoEscolher: (Int) -> 
     AlertDialog(
         onDismissRequest = aoFechar,
         containerColor = Cores.card,
-        title = { Text("A que horas?", style = Estilo.grupoTitulo, color = Cores.ink) },
+        title = { Text(stringResource(R.string.def_que_horas), style = Estilo.grupoTitulo, color = Cores.ink) },
         text = {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 (0..23).forEach { h ->
@@ -1018,7 +1019,7 @@ private fun EscolherHora(atual: Int, aoFechar: () -> Unit, aoEscolher: (Int) -> 
             TextButton(
                 onClick = aoFechar,
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Fechar", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.comum_fechar), style = Estilo.controloForte) }
         },
     )
 }
@@ -1034,9 +1035,8 @@ private fun EscolherHora(atual: Int, aoFechar: () -> Unit, aoEscolher: (Int) -> 
 private fun SeccaoDesenvolvedor(preferencias: Preferencias) {
     val ligado by preferencias.modoDesenvolvedor.collectAsState()
     LinhaGrupo(
-        "Modo desenvolvedor",
-        subtitulo = "Mostra de que fonte veio cada definição e permite rever "
-            + "palavras que ainda não estão vencidas.",
+        stringResource(R.string.def_dev),
+        subtitulo = stringResource(R.string.def_dev_sub),
         direita = { SwitchPalavra(ligado, preferencias::definirModoDesenvolvedor) },
     )
 }
@@ -1094,15 +1094,12 @@ private fun DialogoSugestoes(
     AlertDialog(
         onDismissRequest = aoFechar,
         containerColor = Cores.card,
-        title = { Text("Submeter ao dicionário", style = Estilo.grupoTitulo, color = Cores.ink) },
+        title = { Text(stringResource(R.string.def_submeter), style = Estilo.grupoTitulo, color = Cores.ink) },
         text = {
             val lista = faltas
             when {
-                lista == null -> Text("A procurar…")
-                vazio -> Text(
-                    "Não tens nada por submeter. As palavras que o dicionário não tem, "
-                        + "e o que guardares em \"Corrigir ou acrescentar\", aparecem aqui."
-                )
+                lista == null -> Text(stringResource(R.string.def_a_procurar))
+                vazio -> Text(stringResource(R.string.def_nada_submeter))
                 else -> Column(
                     Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())
                 ) {
@@ -1112,7 +1109,7 @@ private fun DialogoSugestoes(
                             marcadas = marcadas,
                             titulo = if (f.lingua == Lingua.PT) f.lemma
                                 else f.lemma + " · " + Lingua.sigla(f.lingua),
-                            detalhe = rotuloFalta(f.tipo) +
+                            detalhe = stringResource(rotuloFaltaNoEcra(f.tipo)) +
                                 (f.significadoProprio?.let { ": $it" } ?: ""),
                         )
                     }
@@ -1121,7 +1118,7 @@ private fun DialogoSugestoes(
                             chave = "c:" + c.id,
                             marcadas = marcadas,
                             titulo = c.lemma,
-                            detalhe = "corrige o significado ${c.acecaoOrd}: ${c.texto}",
+                            detalhe = stringResource(R.string.def_corrige, c.acecaoOrd, c.texto),
                         )
                     }
                 }
@@ -1132,10 +1129,10 @@ private fun DialogoSugestoes(
                 TextButton(
                     enabled = faltasEscolhidas.isNotEmpty() || correcoesEscolhidas.isNotEmpty(),
                     onClick = { aoEnviar(faltasEscolhidas, correcoesEscolhidas); aoFechar() },
-                ) { Text("Submeter por email") }
+                ) { Text(stringResource(R.string.def_submeter_email)) }
             }
         },
-        dismissButton = { TextButton(onClick = aoFechar) { Text("Fechar") } },
+        dismissButton = { TextButton(onClick = aoFechar) { Text(stringResource(R.string.comum_fechar)) } },
     )
 }
 
@@ -1209,30 +1206,29 @@ private fun DialogoProgresso(local: Progresso, daCopia: Progresso, aoEscolher: (
     AlertDialog(
         onDismissRequest = { aoEscolher(false) },
         containerColor = Cores.card,
-        title = { Text("Que progresso fica?", style = Estilo.grupoTitulo.copy(fontSize = 22.sp), color = Cores.ink) },
+        title = { Text(stringResource(R.string.def_que_progresso), style = Estilo.grupoTitulo.copy(fontSize = 22.sp), color = Cores.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "As palavras da cópia juntam-se às tuas. O progresso das revisões "
-                        + "é um ou outro: escolhe qual fica.",
+                    stringResource(R.string.def_progresso_texto),
                     style = Estilo.texto,
                     color = Cores.ink2,
                 )
-                LinhaProgresso("Neste telemóvel", local)
-                LinhaProgresso("Na cópia", daCopia)
+                LinhaProgresso(stringResource(R.string.def_neste), local)
+                LinhaProgresso(stringResource(R.string.def_na_copia), daCopia)
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { aoEscolher(true) },
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Usar o da cópia", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.def_usar_copia), style = Estilo.controloForte) }
         },
         dismissButton = {
             TextButton(
                 onClick = { aoEscolher(false) },
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-            ) { Text("Manter o deste", style = Estilo.controlo) }
+            ) { Text(stringResource(R.string.def_manter), style = Estilo.controlo) }
         },
     )
 }
@@ -1241,21 +1237,55 @@ private fun DialogoProgresso(local: Progresso, daCopia: Progresso, aoEscolher: (
 private fun LinhaProgresso(rotulo: String, p: Progresso) {
     Column {
         Text(rotulo, style = Estilo.rotulo.copy(fontSize = 13.sp), color = Cores.ink2)
-        Text(resumoProgresso(p), style = Estilo.texto, color = Cores.ink)
+        val context = LocalContext.current
+        androidx.compose.ui.platform.LocalConfiguration.current // redesenha ao mudar de língua
+        Text(resumoProgresso(p, context.textos(), LinguaDaApp.locale(context)), style = Estilo.texto, color = Cores.ink)
     }
 }
 
 /** "2704 pontos · 266 respostas · sequência de 34 dias, até 1 de novembro". */
-internal fun resumoProgresso(p: Progresso): String = buildList {
-    add("${p.pontos} pontos")
+internal fun resumoProgresso(p: Progresso, tx: Textos, locale: java.util.Locale): String = buildList {
+    add(tx.s(R.string.prog_pontos, p.pontos))
     val respostas = p.acertos + p.erros
-    add(if (respostas == 1) "1 resposta" else "$respostas respostas")
+    add(if (respostas == 1) tx.s(R.string.prog_resposta_1) else tx.s(R.string.prog_respostas, respostas))
     if (p.sequencia > 0) {
         val ate = p.ultimoDia?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
-            ?.format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("pt-PT")))
+            ?.format(java.time.format.DateTimeFormatter.ofPattern(tx.s(R.string.formato_dia_mes), locale))
         add(
-            (if (p.sequencia == 1) "sequência de 1 dia" else "sequência de ${p.sequencia} dias")
-                + (ate?.let { ", até $it" } ?: "")
+            (if (p.sequencia == 1) tx.s(R.string.prog_sequencia_1) else tx.s(R.string.prog_sequencia, p.sequencia))
+                + (ate?.let { tx.s(R.string.prog_ate, it) } ?: "")
         )
     }
 }.joinToString(" · ")
+
+/**
+ * A língua da app (1.32): a do telemóvel, português ou inglês. Os nomes das
+ * línguas ficam sempre na própria língua, para quem não percebe a outra.
+ */
+@Composable
+private fun SeccaoLingua() {
+    val context = LocalContext.current
+    // A atividade já não se recria ao mudar de língua: a escolha fica no estado.
+    var escolhida by remember { mutableStateOf(LinguaDaApp.escolhida(context)) }
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
+        Segmentado(
+            listOf(stringResource(R.string.def_lingua_sistema), "Português", "English"),
+            selecionado = LinguaDaApp.opcoes.indexOf(escolhida).coerceAtLeast(0),
+            aoEscolher = { i ->
+                val nova = LinguaDaApp.opcoes[i]
+                if (nova != escolhida) (context as? Activity)?.let {
+                    escolhida = nova
+                    LinguaDaApp.definir(it, nova)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(R.string.def_lingua_sub),
+            style = Estilo.ajuda.copy(fontSize = 12.5.sp),
+            color = Cores.ink2,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}

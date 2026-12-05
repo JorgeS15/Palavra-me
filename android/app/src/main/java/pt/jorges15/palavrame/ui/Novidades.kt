@@ -1,5 +1,7 @@
 package pt.jorges15.palavrame.ui
 
+import androidx.compose.ui.res.stringResource
+import pt.jorges15.palavrame.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -27,15 +29,36 @@ import pt.jorges15.palavrame.ui.theme.Estilo
  */
 
 /** Para onde leva o botão da nota, quando a novidade tem um sítio na app. */
-enum class AcaoNovidade(val rotulo: String) {
-    ASPETO("Ver o Aspeto"),
-    TUTORIAL("Ver como funciona"),
+enum class AcaoNovidade(@androidx.annotation.StringRes val rotulo: Int) {
+    ASPETO(R.string.nov_ver_aspeto),
+    TUTORIAL(R.string.nov_ver_tutorial),
 }
 
-class Novidades(val itens: List<String>, val acao: AcaoNovidade? = null)
+/**
+ * Uma nota. Desde a 1.32 a app também é em inglês: `itensEn` são os mesmos
+ * itens em inglês, para quem tem a app em inglês. As notas de antes só têm
+ * português (já ninguém as vê pela primeira vez em inglês).
+ */
+class Novidades(
+    val itens: List<String>,
+    val acao: AcaoNovidade? = null,
+    val itensEn: List<String>? = null,
+) {
+    fun itensEm(linguaDaApp: String): List<String> =
+        if (linguaDaApp == pt.jorges15.palavrame.LinguaDaApp.EN) itensEn ?: itens else itens
+}
 
 /** As notas por `versionCode`. Só as versões com algo a contar. */
 val NOVIDADES: Map<Int, Novidades> = mapOf(
+    40 to Novidades(          // 1.32.0: a app em inglês
+        itens = listOf(
+            "A Palavra-me também fala inglês. Segue a língua do telemóvel, e muda-se em Definições, Língua.",
+        ),
+        itensEn = listOf(
+            "Palavra-me now speaks English. It follows your phone's language, and you can change it in Settings, Language.",
+            "Words, books and the review work as before, with the Portuguese and English dictionaries.",
+        ),
+    ),
     39 to Novidades(          // 1.31.0 (o 38 é a 1.30.1)
         itens = listOf(
             "No ReadEra e noutros leitores, a Palavra-me aparece em \"procurar no dicionário\".",
@@ -125,7 +148,7 @@ fun DialogoNovidades(
         containerColor = Cores.card,
         title = {
             Column {
-                Overline("Novidades", cor = Cores.accentInk)
+                Overline(stringResource(R.string.nov_titulo), cor = Cores.accentInk)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Palavra-me $versao",
@@ -136,7 +159,7 @@ fun DialogoNovidades(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                novidades.itens.forEach { item ->
+                novidades.itensEm(pt.jorges15.palavrame.linguaDaAppAgora()).forEach { item ->
                     Row {
                         Text("•", style = Estilo.texto, color = Cores.accent)
                         Spacer(Modifier.width(10.dp))
@@ -156,12 +179,12 @@ fun DialogoNovidades(
                 TextButton(
                     onClick = { aoAgir(acao) },
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-                ) { Text(acao.rotulo, style = Estilo.controloForte) }
+                ) { Text(stringResource(acao.rotulo), style = Estilo.controloForte) }
             } else {
                 TextButton(
                     onClick = aoFechar,
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-                ) { Text("Fechar", style = Estilo.controloForte) }
+                ) { Text(stringResource(R.string.comum_fechar), style = Estilo.controloForte) }
             }
         },
         dismissButton = if (novidades.acao != null) {
@@ -169,7 +192,7 @@ fun DialogoNovidades(
                 TextButton(
                     onClick = aoFechar,
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                ) { Text("Fechar", style = Estilo.controloForte) }
+                ) { Text(stringResource(R.string.comum_fechar), style = Estilo.controloForte) }
             }
         } else null,
     )

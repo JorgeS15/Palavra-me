@@ -1,5 +1,6 @@
 package pt.jorges15.palavrame.data
 
+import pt.jorges15.palavrame.R
 import androidx.room.withTransaction
 import android.content.Context
 import android.net.Uri
@@ -113,10 +114,10 @@ object Backup {
             // inválido sem ninguém dar por isso até precisar dele.
             context.contentResolver.openOutputStream(destino, "wt")?.use { saida ->
                 saida.write(json.toByteArray(Charsets.UTF_8))
-            } ?: return@withContext Resultado.Erro("Não consegui escrever no ficheiro.")
+            } ?: return@withContext Resultado.Erro(context.getString(R.string.bk_nao_escrevi))
             Resultado.Feito(palavras.size, 0)
         } catch (e: Exception) {
-            Resultado.Erro(e.message ?: "Falhou a exportação.")
+            Resultado.Erro(e.message ?: context.getString(R.string.bk_falhou_export))
         }
     }
 
@@ -144,11 +145,11 @@ object Backup {
         try {
             val texto = context.contentResolver.openInputStream(origem)
                 ?.bufferedReader()?.use { it.readText() }
-                ?: return@withContext Resultado.Erro("Não consegui ler o ficheiro.")
+                ?: return@withContext Resultado.Erro(context.getString(R.string.bk_nao_li))
 
             val conteudo = desserializar(texto)
                 ?: return@withContext Resultado.Erro(
-                    "Isto não parece uma cópia do Palavra-me."
+                    context.getString(R.string.bk_nao_e_copia)
                 )
 
             val palavrasDao = db.palavras()

@@ -1,5 +1,8 @@
 package pt.jorges15.palavrame.ui
 
+import pt.jorges15.palavrame.textos
+import pt.jorges15.palavrame.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -96,13 +99,15 @@ fun EcraColecao(
     // dá-se uns segundos para anular. É o padrão do Android para isto.
     val estadoSnackbar = remember { SnackbarHostState() }
     val ambito = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     fun esquecerComAnular(p: PalavraGuardada) {
         vm.apagar(p)
         ambito.launch {
             estadoSnackbar.currentSnackbarData?.dismiss()
             val r = estadoSnackbar.showSnackbar(
-                message = "Esqueceste \"${p.lemma}\"",
-                actionLabel = "Anular",
+                message = res.getString(R.string.col_esqueceste, p.lemma),
+                actionLabel = res.getString(R.string.col_anular),
                 duration = SnackbarDuration.Short,
             )
             if (r == SnackbarResult.ActionPerformed) vm.repor(p)
@@ -133,15 +138,17 @@ fun EcraColecao(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
-                Text("As minhas palavras", style = Estilo.tituloEcra, color = Cores.ink)
+                Text(stringResource(R.string.col_titulo), style = Estilo.tituloEcra, color = Cores.ink)
                 Spacer(Modifier.height(4.dp))
+                val quantas = if (palavras.size == 1) stringResource(R.string.lido_1_palavra)
+                    else stringResource(R.string.lido_palavras, palavras.size)
+                val quantosLivros = if (nLivros == 1) stringResource(R.string.liv_1_livro)
+                    else stringResource(R.string.liv_n_livros, nLivros)
                 Text(
-                    if (aCarregar) "" else buildString {
-                        append(if (palavras.size == 1) "1 palavra" else "${palavras.size} palavras")
-                        if (nLivros > 0) {
-                            append(" · ")
-                            append(if (nLivros == 1) "1 livro" else "$nLivros livros")
-                        }
+                    when {
+                        aCarregar -> ""
+                        nLivros > 0 -> "$quantas · $quantosLivros"
+                        else -> quantas
                     },
                     style = Estilo.texto.copy(fontSize = 14.sp),
                     color = Cores.ink2,
@@ -152,8 +159,7 @@ fun EcraColecao(
                 // Só no arranque, um instante: nada a mostrar ainda.
             } else if (palavras.isEmpty()) {
                 Text(
-                    "Ainda não registaste nenhuma palavra.\n\n" +
-                        "Procura uma que tenhas encontrado a ler e toca em Registar.",
+                    stringResource(R.string.col_vazia),
                     style = Estilo.corpo,
                     color = Cores.ink2,
                     modifier = Modifier.padding(20.dp),
@@ -165,7 +171,7 @@ fun EcraColecao(
                     aoMudar = { filtro = it },
                     aoProcurar = { focus.clearFocus() },
                     aoLimpar = { filtro = "" },
-                    placeholder = "Filtrar por palavra, livro ou frase",
+                    placeholder = stringResource(R.string.col_filtrar),
                     altura = 46.dp,
                     raio = 14.dp,
                     estilo = Estilo.campo,
@@ -178,7 +184,7 @@ fun EcraColecao(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Segmentado(
-                        listOf("Por livro", "Todas"),
+                        listOf(stringResource(R.string.col_por_livro), stringResource(R.string.col_todas)),
                         selecionado = if (agruparPorLivro) 0 else 1,
                         aoEscolher = { agruparPorLivro = it == 0 },
                         modifier = Modifier.width(210.dp),
@@ -202,7 +208,7 @@ fun EcraColecao(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            if (porData) "Recentes" else "A-Z",
+                            stringResource(if (porData) R.string.col_recentes else R.string.col_az),
                             style = Estilo.controlo.copy(fontSize = 14.sp),
                             color = Cores.ink2,
                         )
@@ -223,7 +229,7 @@ fun EcraColecao(
 
                 if (filtradas.isEmpty()) {
                     Text(
-                        "Nenhuma palavra corresponde a \"$filtro\".",
+                        stringResource(R.string.col_nenhuma, filtro),
                         style = Estilo.texto,
                         color = Cores.ink2,
                         modifier = Modifier.padding(20.dp),
@@ -252,7 +258,7 @@ fun EcraColecao(
                                         quantas = lista.size,
                                         semLivro = livro == SEM_LIVRO,
                                         recolhido = recolhido,
-                                        periodo = if (livro == SEM_LIVRO) null else periodoDeLeitura(livroCompleto),
+                                        periodo = if (livro == SEM_LIVRO) null else periodoDeLeitura(textosLivros(), livroCompleto),
                                         menu = if (livro == SEM_LIVRO) null else {
                                             {
                                                 // O livro abre-se na sua página (separador
@@ -261,7 +267,7 @@ fun EcraColecao(
                                                     onClick = { aoAbrirLivro(livro) },
                                                     modifier = Modifier.size(44.dp),
                                                 ) {
-                                                    Icon(Icons.Rounded.AutoStories, "Abrir o livro", tint = Cores.ink3)
+                                                    Icon(Icons.Rounded.AutoStories, stringResource(R.string.col_abrir_livro), tint = Cores.ink3)
                                                 }
                                             }
                                         },
@@ -284,7 +290,7 @@ fun EcraColecao(
                                     aoApagar = { esquecerComAnular(p) },
                                     aoPartilhar = {
                                         ambito.launch {
-                                            aPartilhar = dadosPartilha(vm.entradaPara(p.lemma, p.lingua), p)
+                                            aPartilhar = dadosPartilha(vm.entradaPara(p.lemma, p.lingua), p, ctx.textos(), pt.jorges15.palavrame.LinguaDaApp.emUso(ctx))
                                         }
                                     },
                                 )
@@ -338,7 +344,8 @@ private fun CabecalhoGrupo(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                titulo, style = Estilo.grupoTitulo, color = Cores.ink,
+                if (semLivro) stringResource(R.string.col_sem_livro) else titulo,
+                style = Estilo.grupoTitulo, color = Cores.ink,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             autor?.let {
@@ -359,7 +366,7 @@ private fun CabecalhoGrupo(
             Spacer(Modifier.width(4.dp))
             Icon(
                 if (recolhido) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                contentDescription = if (recolhido) "Mostrar as palavras" else "Ocultar as palavras",
+                contentDescription = stringResource(if (recolhido) R.string.col_mostrar else R.string.col_ocultar),
                 tint = Cores.ink3,
             )
         }
@@ -378,8 +385,11 @@ private fun LinhaPalavra(
     aoPartilhar: () -> Unit,
 ) {
     val esteAno = remember { Calendar.getInstance().get(Calendar.YEAR) }
-    val curto = remember { SimpleDateFormat("d MMM", Locale.forLanguageTag("pt-PT")) }
-    val longo = remember { SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("pt-PT")) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val padraoCurto = stringResource(R.string.fmt_dia_mes_curto)
+    val padraoLongo = stringResource(R.string.fmt_dia_mes_ano_curto)
+    val curto = remember(padraoCurto, androidx.compose.ui.platform.LocalConfiguration.current) { SimpleDateFormat(padraoCurto, pt.jorges15.palavrame.LinguaDaApp.locale(ctx)) }
+    val longo = remember(padraoLongo, androidx.compose.ui.platform.LocalConfiguration.current) { SimpleDateFormat(padraoLongo, pt.jorges15.palavrame.LinguaDaApp.locale(ctx)) }
     val data = remember(palavra.guardadaEm) {
         val c = Calendar.getInstance().apply { timeInMillis = palavra.guardadaEm }
         val f = if (c.get(Calendar.YEAR) == esteAno) curto else longo
@@ -427,11 +437,12 @@ private fun LinhaPalavra(
                     )
                 }
                 Spacer(Modifier.height(3.dp))
+                val pagina = palavra.page?.let { stringResource(R.string.liv_pagina, it) }
                 Text(
                     buildString {
                         append(data)
                         if (mostrarLivro) palavra.livro?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
-                        palavra.page?.let { append(" · p. ").append(it) }
+                        pagina?.let { append(" · ").append(it) }
                     },
                     style = Estilo.meta,
                     color = Cores.ink3,
@@ -445,16 +456,16 @@ private fun LinhaPalavra(
             var menuAberto by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuAberto = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "Mais", tint = Cores.ink3)
+                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.col_mais), tint = Cores.ink3)
                 }
                 DropdownMenu(
                     expanded = menuAberto,
                     onDismissRequest = { menuAberto = false },
                     containerColor = Cores.card,
                 ) {
-                    ItemMenu("Partilhar", Icons.Rounded.Share) { menuAberto = false; aoPartilhar() }
-                    ItemMenu("Editar", Icons.Rounded.EditNote) { menuAberto = false; aoEditar() }
-                    ItemMenu("Esquecer", Icons.Rounded.DeleteOutline, cor = Cores.err) {
+                    ItemMenu(stringResource(R.string.ent_partilhar), Icons.Rounded.Share) { menuAberto = false; aoPartilhar() }
+                    ItemMenu(stringResource(R.string.ent_editar), Icons.Rounded.EditNote) { menuAberto = false; aoEditar() }
+                    ItemMenu(stringResource(R.string.col_esquecer), Icons.Rounded.DeleteOutline, cor = Cores.err) {
                         menuAberto = false; aoApagar()
                     }
                 }

@@ -1,12 +1,13 @@
 package pt.jorges15.palavrame.jogo
 
+import androidx.annotation.StringRes
+import pt.jorges15.palavrame.R
+
 /**
- * Um nível do jogo: número, nome e quantos acertos são precisos para lá chegar.
+ * Um nível do jogo: número, nome (um texto da app: "Leitor atento",
+ * "Attentive reader") e quantos acertos são precisos para lá chegar.
  */
-data class Nivel(val numero: Int, val nome: String, val desde: Int) {
-    /** "Nível 3 · Leitor atento". */
-    val rotulo: String get() = "Nível $numero · $nome"
-}
+data class Nivel(val numero: Int, @StringRes val nome: Int, val desde: Int)
 
 /**
  * Os níveis, contados pelos **acertos totais**.
@@ -24,13 +25,13 @@ data class Nivel(val numero: Int, val nome: String, val desde: Int) {
 object Niveis {
 
     val TODOS = listOf(
-        Nivel(1, "Folheador", 0),
-        Nivel(2, "Leitor", 10),
-        Nivel(3, "Leitor atento", 25),
-        Nivel(4, "Bibliófilo", 50),
-        Nivel(5, "Letrado", 100),
-        Nivel(6, "Erudito", 200),
-        Nivel(7, "Dicionário vivo", 400),
+        Nivel(1, R.string.nivel_1, 0),
+        Nivel(2, R.string.nivel_2, 10),
+        Nivel(3, R.string.nivel_3, 25),
+        Nivel(4, R.string.nivel_4, 50),
+        Nivel(5, R.string.nivel_5, 100),
+        Nivel(6, R.string.nivel_6, 200),
+        Nivel(7, R.string.nivel_7, 400),
     )
 
     /** O nível de quem tem estes acertos. */

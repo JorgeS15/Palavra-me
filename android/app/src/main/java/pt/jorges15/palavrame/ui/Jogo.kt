@@ -1,5 +1,10 @@
 package pt.jorges15.palavrame.ui
 
+import androidx.compose.ui.platform.LocalContext
+import pt.jorges15.palavrame.linguaDaAppAgora
+import pt.jorges15.palavrame.textos
+import pt.jorges15.palavrame.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,11 +58,11 @@ fun EcraJogo(vm: JogoViewModel, aoVoltar: () -> Unit) {
             BarraVoltar(
                 aoVoltar,
                 icone = Icons.Rounded.Close,
-                descricao = "Fechar",
+                descricao = stringResource(R.string.comum_fechar),
                 centro = {
                     // A rever um livro, diz-se qual.
                     Text(
-                        vm.livro?.let { "Rever \"$it\"" } ?: "Rever",
+                        vm.livro?.let { stringResource(R.string.jogo_rever_livro, it) } ?: stringResource(R.string.jogo_rever),
                         style = Estilo.controloForte,
                         color = Cores.ink,
                         maxLines = 1,
@@ -68,7 +73,7 @@ fun EcraJogo(vm: JogoViewModel, aoVoltar: () -> Unit) {
                     progresso?.let {
                         // O nível, e não os pontos: é o número que diz onde se está.
                         Pilula(
-                            "Nível ${Niveis.para(it.acertos).numero}",
+                            stringResource(R.string.jogo_nivel, Niveis.para(it.acertos).numero),
                             fundo = Cores.sunk,
                             cor = Cores.ink2,
                             modifier = Modifier.padding(end = 6.dp),
@@ -83,46 +88,33 @@ fun EcraJogo(vm: JogoViewModel, aoVoltar: () -> Unit) {
                     }
 
                     is EstadoJogo.PoucasPalavras -> Explicacao(
-                        titulo = "Ainda não dá",
-                        texto = "O jogo precisa de pelo menos $MINIMO_PARA_JOGAR palavras "
-                            + "com definição na mesma língua: uma para a pergunta e duas "
-                            + "para as opções erradas. Tens ${e.jogaveis}.\n\nRegista mais umas quantas "
-                            + "à medida que lês e volta cá.",
+                        titulo = stringResource(R.string.jogo_ainda_nao),
+                        texto = stringResource(R.string.jogo_ainda_nao_texto, MINIMO_PARA_JOGAR, e.jogaveis),
                         aoVoltar = aoVoltar,
                     )
 
                     is EstadoJogo.SemPerguntaPossivel -> Explicacao(
-                        titulo = "Hoje não",
-                        texto = "Não se conseguiu formar nenhuma pergunta honesta com as "
-                            + "palavras que tens. Mais vale não perguntar do que fazer "
-                            + "uma pergunta que se acerta por eliminação.",
+                        titulo = stringResource(R.string.jogo_hoje_nao),
+                        texto = stringResource(R.string.jogo_hoje_nao_texto),
                         aoVoltar = aoVoltar,
                     )
 
                     is EstadoJogo.NadaARever -> Explicacao(
-                        titulo = "Nada a rever",
-                        texto = "Já reviste tudo o que estava por rever. As palavras "
-                            + "voltam sozinhas quando for altura. Quanto melhor as "
-                            + "souberes, mais tempo demoram.",
+                        titulo = stringResource(R.string.jogo_nada),
+                        texto = stringResource(R.string.jogo_nada_texto),
                         aoVoltar = aoVoltar,
                     )
 
                     is EstadoJogo.LimiteDoDia -> Explicacao(
-                        titulo = "Por hoje chega",
-                        texto = "Já reviste ${e.limite} palavras à mão hoje. Amanhã há "
-                            + "mais, e os lembretes continuam a chegar.",
+                        titulo = stringResource(R.string.jogo_chega),
+                        texto = stringResource(R.string.jogo_chega_texto, e.limite),
                         aoVoltar = aoVoltar,
                     )
 
                     is EstadoJogo.LivroRevisto -> Explicacao(
-                        titulo = "Livro revisto",
-                        texto = if (e.revistas == 0) {
-                            ("Nenhuma palavra de \"${e.titulo}\" deu uma pergunta. Precisam "
-                                + "de definição no dicionário.")
-                        } else {
-                            ("Passaste pelas palavras de \"${e.titulo}\" que dão pergunta. "
-                                + "Boa leitura.")
-                        },
+                        titulo = stringResource(R.string.jogo_livro_revisto),
+                        texto = if (e.revistas == 0) stringResource(R.string.jogo_livro_nenhuma, e.titulo)
+                        else stringResource(R.string.jogo_livro_feito, e.titulo),
                         aoVoltar = aoVoltar,
                     )
 
@@ -143,8 +135,7 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
     ) {
         if (e.treinoLivre) {
             Text(
-                "Treino livre: não há nada a rever hoje, e por isso o "
-                    + "calendário não mexe.",
+                stringResource(R.string.jogo_treino),
                 style = Estilo.ajuda,
                 color = Cores.ink3,
                 modifier = Modifier.padding(bottom = 16.dp),
@@ -154,12 +145,12 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
         if (e.escrever) {
             PerguntaEscrita(e, vm)
         } else {
-        Overline("O que quer dizer")
+        Overline(stringResource(R.string.jogo_o_que_quer_dizer))
         Spacer(Modifier.height(8.dp))
         TextoMarcado(e.pergunta.lemma, Estilo.lema)
         if (e.pergunta.pos.isNotBlank() && e.pergunta.pos != "desconhecido") {
             Spacer(Modifier.height(6.dp))
-            Text(rotuloPos(e.pergunta.pos), style = Estilo.classe, color = Cores.ink2)
+            Text(rotuloPos(e.pergunta.pos, linguaDaAppAgora()), style = Estilo.classe, color = Cores.ink2)
         }
         Spacer(Modifier.height(24.dp))
 
@@ -186,9 +177,9 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        e.acertou == true -> "Certo."
-                        e.escrever -> "Era esta."
-                        else -> "Era outra."
+                        e.acertou == true -> stringResource(R.string.jogo_certo)
+                        e.escrever -> stringResource(R.string.jogo_era_esta)
+                        else -> stringResource(R.string.jogo_era_outra)
                     },
                     style = Estilo.resultado,
                     color = Cores.ink,
@@ -209,7 +200,7 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${e.sequencia} dias seguidos",
+                        stringResource(R.string.jogo_dias_seguidos, e.sequencia),
                         style = Estilo.controloForte,
                         color = Cores.accentInk,
                         modifier = Modifier.weight(1f),
@@ -218,13 +209,13 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Text("${e.total} pontos ao todo", style = Estilo.ajuda, color = Cores.ink2)
+            Text(stringResource(R.string.jogo_pontos_todo, e.total), style = Estilo.ajuda, color = Cores.ink2)
             // Subir de nível merece uma linha, e só uma: sem medalhas nem
             // animações, como o resto da app.
             e.subiuDeNivel?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Subiste ao nível ${it.numero}: ${it.nome}.",
+                    stringResource(R.string.jogo_subiste, it.numero, stringResource(it.nome)),
                     style = Estilo.grupoTitulo,
                     color = Cores.accentInk,
                 )
@@ -236,16 +227,16 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
             // Vindo do lembrete, "Feito" é o grande e "Rever mais" o discreto;
             // vindo de "Rever", ao contrário.
             if (e.podeSeguir && e.feitoEmDestaque) {
-                BotaoPrincipal("Feito", aoVoltar, Modifier.fillMaxWidth())
+                BotaoPrincipal(stringResource(R.string.jogo_feito), aoVoltar, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 TextButton(
                     onClick = vm::continuar,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                ) { Text(e.rotuloSeguir, style = Estilo.botao) }
+                ) { Text(stringResource(e.rotuloSeguir), style = Estilo.botao) }
                 e.restamHoje?.let { n ->
                     Text(
-                        if (n == 1) "Podes rever mais 1 hoje." else "Podes rever mais $n hoje.",
+                        if (n == 1) stringResource(R.string.jogo_mais_1) else stringResource(R.string.jogo_mais_n, n),
                         style = Estilo.ajuda,
                         color = Cores.ink3,
                         textAlign = TextAlign.Center,
@@ -253,11 +244,11 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
                     )
                 }
             } else if (e.podeSeguir) {
-                BotaoPrincipal(e.rotuloSeguir, vm::continuar, Modifier.fillMaxWidth())
+                BotaoPrincipal(stringResource(e.rotuloSeguir), vm::continuar, Modifier.fillMaxWidth())
                 e.restamHoje?.let { n ->
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (n == 1) "Podes rever mais 1 hoje." else "Podes rever mais $n hoje.",
+                        if (n == 1) stringResource(R.string.jogo_mais_1) else stringResource(R.string.jogo_mais_n, n),
                         style = Estilo.ajuda,
                         color = Cores.ink3,
                         textAlign = TextAlign.Center,
@@ -269,9 +260,9 @@ private fun Pergunta(e: EstadoJogo.AJogar, vm: JogoViewModel, aoVoltar: () -> Un
                     onClick = aoVoltar,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                ) { Text("Feito", style = Estilo.botao) }
+                ) { Text(stringResource(R.string.jogo_feito), style = Estilo.botao) }
             } else {
-                BotaoPrincipal("Feito", aoVoltar, Modifier.fillMaxWidth())
+                BotaoPrincipal(stringResource(R.string.jogo_feito), aoVoltar, Modifier.fillMaxWidth())
             }
         }
     }
@@ -288,10 +279,10 @@ private fun PerguntaEscrita(e: EstadoJogo.AJogar, vm: JogoViewModel) {
     var texto by rememberSaveable(e.pergunta.lemma) { mutableStateOf("") }
     val lemma = e.pergunta.lemma
 
-    Overline("Que palavra é")
+    Overline(stringResource(R.string.jogo_que_palavra))
     if (e.pergunta.pos.isNotBlank() && e.pergunta.pos != "desconhecido") {
         Spacer(Modifier.height(6.dp))
-        Text(rotuloPos(e.pergunta.pos), style = Estilo.classe, color = Cores.ink2)
+        Text(rotuloPos(e.pergunta.pos, linguaDaAppAgora()), style = Estilo.classe, color = Cores.ink2)
     }
     Spacer(Modifier.height(12.dp))
     Text(
@@ -305,14 +296,14 @@ private fun PerguntaEscrita(e: EstadoJogo.AJogar, vm: JogoViewModel) {
             .padding(16.dp),
     )
     Spacer(Modifier.height(10.dp))
-    Text(Perguntas.pista(lemma), style = Estilo.ajuda, color = Cores.ink3)
+    Text(Perguntas.pista(LocalContext.current.textos(), lemma), style = Estilo.ajuda, color = Cores.ink3)
     Spacer(Modifier.height(18.dp))
 
     if (e.respondida == null) {
         val responder = { if (texto.isNotBlank()) vm.responderEscrita(texto) }
         CampoFormulario(
             null, texto, { texto = it },
-            placeholder = "A palavra",
+            placeholder = stringResource(R.string.jogo_a_palavra),
             capitalizacao = KeyboardCapitalization.None,
             semCorrecao = true,
             aoConcluir = responder,
@@ -327,9 +318,9 @@ private fun PerguntaEscrita(e: EstadoJogo.AJogar, vm: JogoViewModel) {
                 onClick = { vm.responderEscrita("") },
                 modifier = Modifier.weight(1f).height(52.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-            ) { Text("Não sei", style = Estilo.botao) }
+            ) { Text(stringResource(R.string.jogo_nao_sei), style = Estilo.botao) }
             BotaoPrincipal(
-                "Responder", responder,
+                stringResource(R.string.jogo_responder), responder,
                 modifier = Modifier.weight(2f),
                 altura = 52.dp,
                 ativo = texto.isNotBlank(),
@@ -340,8 +331,8 @@ private fun PerguntaEscrita(e: EstadoJogo.AJogar, vm: JogoViewModel) {
         val escrito = e.escrito.orEmpty()
         val nota = when {
             e.acertou == true && Perguntas.grafiaDiferente(escrito, lemma) ->
-                "Escreveste \"$escrito\". Escreve-se assim, com os acentos."
-            e.acertou != true && escrito.isNotBlank() -> "Escreveste \"$escrito\"."
+                stringResource(R.string.jogo_escreveste_acentos, escrito)
+            e.acertou != true && escrito.isNotBlank() -> stringResource(R.string.jogo_escreveste, escrito)
             else -> null
         }
         nota?.let {
@@ -365,7 +356,7 @@ private fun DepoisDeResponder(e: EstadoJogo.AJogar) {
     Spacer(Modifier.height(18.dp))
 
     e.entrada?.takeIf { it.acecoes.isNotEmpty() }?.let { entrada ->
-        Overline("Todos os significados")
+        Overline(stringResource(R.string.jogo_todos_significados))
         Spacer(Modifier.height(10.dp))
         Acecoes(entrada)
     }
@@ -390,7 +381,7 @@ private fun DepoisDeResponder(e: EstadoJogo.AJogar) {
                 Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f)) {
-                Overline("Onde a encontraste", cor = Cores.accentInk)
+                Overline(stringResource(R.string.jogo_onde_encontraste), cor = Cores.accentInk)
                 e.frase?.let {
                     Spacer(Modifier.height(6.dp))
                     Text("\"$it\"", style = Estilo.citacao, color = Cores.ink)
@@ -400,7 +391,7 @@ private fun DepoisDeResponder(e: EstadoJogo.AJogar) {
                 val origem = listOfNotNull(
                     e.livro,
                     e.autor?.takeIf { it.isNotBlank() },
-                    e.pagina?.let { "p. $it" },
+                    e.pagina?.let { stringResource(R.string.liv_pagina, it) },
                 )
                 if (origem.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
@@ -502,9 +493,9 @@ private fun Distintivo(letra: String, estado: EstadoOpcao) {
     ) {
         when (estado) {
             EstadoOpcao.CERTA ->
-                Icon(Icons.Rounded.Check, "certa", tint = conteudo, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Check, stringResource(R.string.jogo_certa), tint = conteudo, modifier = Modifier.size(18.dp))
             EstadoOpcao.ESCOLHIDA_ERRADA ->
-                Icon(Icons.Rounded.Close, "errada", tint = conteudo, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Close, stringResource(R.string.jogo_errada), tint = conteudo, modifier = Modifier.size(16.dp))
             else -> Text(letra, style = Estilo.rotulo.copy(fontSize = 13.sp), color = conteudo)
         }
     }
@@ -526,7 +517,7 @@ private fun Explicacao(titulo: String, texto: String, aoVoltar: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
-            BotaoPrincipal("Voltar", aoVoltar)
+            BotaoPrincipal(stringResource(R.string.comp_voltar), aoVoltar)
         }
     }
 }

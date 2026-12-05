@@ -44,6 +44,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import pt.jorges15.palavrame.data.*
+import pt.jorges15.palavrame.R
+import pt.jorges15.palavrame.textos
+import pt.jorges15.palavrame.linguaDaAppAgora
+import androidx.compose.ui.res.stringResource
 import pt.jorges15.palavrame.jogo.LIMITE_MANUAL_POR_DIA
 import pt.jorges15.palavrame.jogo.Niveis
 import pt.jorges15.palavrame.ui.theme.Cores
@@ -84,6 +88,8 @@ fun EcraPesquisa(
     val progresso by vm.progresso.collectAsState(initial = null)
     val context = LocalContext.current
     val focus = LocalFocusManager.current
+    val tx = context.textos()
+    val linguaApp = linguaDaAppAgora()
     val fraseSugerida by vm.fraseSugerida.collectAsState()
     // Guarda-se o lema (não a Entrada) e em `rememberSaveable`: a folha de
     // registo aberta sobrevive a rodar o telemóvel, com o que já lá escreveste.
@@ -128,11 +134,11 @@ fun EcraPesquisa(
             return
         }
         val r = estadoSnackbar.showSnackbar(
-            mensagem, actionLabel = "Submeter ao dicionário", duration = SnackbarDuration.Long,
+            mensagem, actionLabel = tx.s(R.string.pes_submeter), duration = SnackbarDuration.Long,
         )
         if (r == SnackbarResult.ActionPerformed) {
             if (enviarSugestoes(context, faltas, correcoes)) vm.marcarEnviadas(faltas, correcoes)
-            else estadoSnackbar.showSnackbar("Não encontrei uma app de email neste telemóvel.")
+            else estadoSnackbar.showSnackbar(tx.s(R.string.comum_sem_email))
         }
     }
 
@@ -146,10 +152,10 @@ fun EcraPesquisa(
                 is Escrito.Correcao -> {
                     val a = escrito.acecao
                     val classe = (a.pos ?: entrada?.pos)
-                        ?.takeIf { it.isNotBlank() && it != "desconhecido" }?.let(::rotuloPos)
+                        ?.takeIf { it.isNotBlank() && it != "desconhecido" }?.let { rotuloPos(it, linguaApp) }
                     val c = vm.guardarCorrecao(lemma, lingua, a, classe, escrito.texto)
-                    if (c == null) estadoSnackbar.showSnackbar("Apagaste a tua correção.")
-                    else oferecerEnvio("Correção guardada.", emptyList(), listOf(c))
+                    if (c == null) estadoSnackbar.showSnackbar(tx.s(R.string.pes_apagaste_correcao))
+                    else oferecerEnvio(tx.s(R.string.pes_correcao_guardada), emptyList(), listOf(c))
                 }
                 is Escrito.Sentido -> {
                     val existente = palavras.firstOrNull { it.lemma == lemma && it.lingua == lingua }
@@ -165,12 +171,12 @@ fun EcraPesquisa(
                         )
                     vm.guardarAgora(palavra)
                     if (escrito.texto == null) {
-                        estadoSnackbar.showSnackbar("Apagaste o teu significado.")
+                        estadoSnackbar.showSnackbar(tx.s(R.string.pes_apagaste_significado))
                         return@launch
                     }
                     if (existente == null) talvezPedirAvaliacao()
                     oferecerEnvio(
-                        if (existente == null) "Registada, com o teu significado." else "Significado guardado.",
+                        tx.s(if (existente == null) R.string.pes_registada_com_significado else R.string.pes_significado_guardado),
                         listOfNotNull(vm.faltaDe(palavra)),
                         emptyList(),
                     )
@@ -232,6 +238,7 @@ fun EcraPesquisa(
                         aPartilhar = dadosPartilha(
                             entrada,
                             palavras.firstOrNull { it.lemma == entrada.lemma && it.lingua == entrada.lingua },
+                            tx, linguaApp,
                         )
                     },
                     aoSeguir = { vm.procurar(it) },
@@ -345,12 +352,12 @@ fun EcraPesquisa(
                             // Uma palavra que falta ao dicionário fica nas
                             // sugestões por enviar; pode ir já.
                             oferecerEnvio(
-                                "Palavra registada.",
+                                tx.s(R.string.pes_palavra_registada),
                                 listOfNotNull(vm.faltaDe(palavra)),
                                 emptyList(),
                             )
                         } else {
-                            estadoSnackbar.showSnackbar("\"${palavra.lemma}\" está na tua coleção.")
+                            estadoSnackbar.showSnackbar(tx.s(R.string.pes_esta_na_colecao, palavra.lemma))
                         }
                     }
                 }
@@ -381,15 +388,14 @@ private fun DialogoAvaliar(marco: Int, aoAdiar: () -> Unit, aoTerminar: () -> Un
         containerColor = Cores.card,
         title = {
             Text(
-                "Já guardaste $marco palavras",
+                stringResource(R.string.aval_titulo, marco),
                 style = Estilo.grupoTitulo.copy(fontSize = 22.sp),
                 color = Cores.ink,
             )
         },
         text = {
             Text(
-                "Se estás a gostar do Palavra-me, uma avaliação na Play Store ajuda "
-                    + "outros leitores a encontrá-lo. Leva um minuto.",
+                stringResource(R.string.aval_texto),
                 style = Estilo.texto.copy(lineHeight = 1.45.em),
                 color = Cores.ink2,
             )
@@ -398,7 +404,7 @@ private fun DialogoAvaliar(marco: Int, aoAdiar: () -> Unit, aoTerminar: () -> Un
             TextButton(
                 onClick = { abrirNaPlayStore(context); aoTerminar() },
                 colors = ButtonDefaults.textButtonColors(contentColor = Cores.accentInk),
-            ) { Text("Avaliar", style = Estilo.controloForte) }
+            ) { Text(stringResource(R.string.aval_avaliar), style = Estilo.controloForte) }
         },
         dismissButton = {
             // Duas saídas na mesma linha (quebra se não couber).
@@ -406,11 +412,11 @@ private fun DialogoAvaliar(marco: Int, aoAdiar: () -> Unit, aoTerminar: () -> Un
                 TextButton(
                     onClick = aoTerminar,
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink3),
-                ) { Text("Não voltar a perguntar", style = Estilo.controlo) }
+                ) { Text(stringResource(R.string.aval_nunca), style = Estilo.controlo) }
                 TextButton(
                     onClick = aoAdiar,
                     colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                ) { Text("Agora não", style = Estilo.controloForte) }
+                ) { Text(stringResource(R.string.aval_agora_nao), style = Estilo.controloForte) }
             }
         },
     )
@@ -485,7 +491,7 @@ private fun Inicio(
             Spacer(Modifier.weight(1f))
             if (sequencia >= 1) {
                 Pilula(
-                    if (sequencia == 1) "1 dia" else "$sequencia dias",
+                    if (sequencia == 1) stringResource(R.string.ini_1_dia) else stringResource(R.string.ini_dias, sequencia),
                     fundo = Cores.accentSoft,
                     cor = Cores.accentInk,
                     icone = Icons.Rounded.LocalFireDepartment,
@@ -493,13 +499,16 @@ private fun Inicio(
             }
         }
         Spacer(Modifier.height(22.dp))
+        val perguntaA = stringResource(R.string.ini_pergunta_a)
+        val perguntaB = stringResource(R.string.ini_pergunta_b)
+        val perguntaC = stringResource(R.string.ini_pergunta_c)
         Text(
             buildAnnotatedString {
-                append("O que encontraste ")
+                append(perguntaA); append(" ")
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Cores.accent)) {
-                    append("hoje")
+                    append(perguntaB)
                 }
-                append("?")
+                append(perguntaC)
             },
             style = Estilo.pergunta,
             color = Cores.ink,
@@ -531,14 +540,13 @@ private fun Inicio(
         } else if (palavras.isEmpty()) {
             Spacer(Modifier.height(28.dp))
             Text(
-                "Encontraste uma palavra que não conheces?",
+                stringResource(R.string.ini_vazia_titulo),
                 style = Estilo.grupoTitulo,
                 color = Cores.ink,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Escreve-a acima. Ou seleciona-a no teu leitor de e-books e "
-                    + "escolhe Palavra-me. Nem precisas de a copiar.",
+                stringResource(R.string.ini_vazia_texto),
                 style = Estilo.texto.copy(lineHeight = 1.45.em),
                 color = Cores.ink2,
             )
@@ -573,9 +581,9 @@ private fun Inicio(
             aLer.firstOrNull()?.let { livro ->
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Overline("A ler agora", Modifier.weight(1f))
+                    Overline(stringResource(R.string.ini_a_ler), Modifier.weight(1f))
                     Text(
-                        "Todos os livros",
+                        stringResource(R.string.ini_todos_livros),
                         style = Estilo.controloForte.copy(fontSize = 14.sp),
                         color = Cores.accentInk,
                         modifier = Modifier
@@ -594,7 +602,8 @@ private fun Inicio(
                 if (aLer.size > 1) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (aLer.size == 2) "E mais 1 livro a ler." else "E mais ${aLer.size - 1} livros a ler.",
+                        if (aLer.size == 2) stringResource(R.string.ini_mais_1_livro)
+                        else stringResource(R.string.ini_mais_livros, aLer.size - 1),
                         style = Estilo.ajuda,
                         color = Cores.ink3,
                     )
@@ -602,7 +611,7 @@ private fun Inicio(
             }
 
             Spacer(Modifier.height(22.dp))
-            Overline("Últimas registadas")
+            Overline(stringResource(R.string.ini_ultimas))
             Spacer(Modifier.height(12.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -656,7 +665,7 @@ private fun CartaoSugestoes(estado: EstadoPesquisa, aoProcurar: (String) -> Unit
                     )
                     if (s.pos.isNotBlank() && s.pos != "desconhecido") {
                         Spacer(Modifier.width(12.dp))
-                        Text(rotuloPos(s.pos), style = Estilo.dominio, color = Cores.ink2)
+                        Text(rotuloPos(s.pos, linguaDaAppAgora()), style = Estilo.dominio, color = Cores.ink2)
                     }
                 }
                 DivisoriaGrupo()
@@ -664,7 +673,7 @@ private fun CartaoSugestoes(estado: EstadoPesquisa, aoProcurar: (String) -> Unit
         } else if (!estado.procurou && estado.parecidas.isNotEmpty()) {
             // Nada começa pelo que está escrito: provavelmente um erro. As
             // parecidas aparecem logo, sem ser preciso carregar em procurar.
-            Overline("Querias dizer", Modifier.padding(start = 18.dp, top = 14.dp, bottom = 4.dp))
+            Overline(stringResource(R.string.ini_querias_dizer), Modifier.padding(start = 18.dp, top = 14.dp, bottom = 4.dp))
             estado.parecidas.forEach { p ->
                 Column(
                     Modifier
@@ -696,7 +705,7 @@ private fun CartaoSugestoes(estado: EstadoPesquisa, aoProcurar: (String) -> Unit
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                "Procurar \"${estado.texto.trim()}\"",
+                stringResource(R.string.ini_procurar_termo, estado.texto.trim()),
                 style = Estilo.controloForte,
                 color = Cores.accentInk,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -741,15 +750,16 @@ private fun CartaoProgresso(
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "NÍVEL ${nivel.numero}",
+                    stringResource(R.string.prog_nivel, nivel.numero),
                     style = Estilo.overline.copy(fontSize = 11.sp),
                     color = Cores.invMuted,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(nivel.nome, style = Estilo.nivel, color = Cores.invInk)
+                Text(stringResource(nivel.nome), style = Estilo.nivel, color = Cores.invInk)
             }
             Text(
-                if (progresso.pontos == 1) "1 ponto" else "${progresso.pontos} pontos",
+                if (progresso.pontos == 1) stringResource(R.string.prog_1_ponto)
+                else stringResource(R.string.prog_pontos, progresso.pontos),
                 style = Estilo.ajuda,
                 color = Cores.invMuted,
             )
@@ -775,15 +785,19 @@ private fun CartaoProgresso(
             )
         }
         Spacer(Modifier.height(8.dp))
+        val faltam = seguinte?.let { it.desde - progresso.acertos } ?: 0
+        val ultimo = stringResource(R.string.prog_ultimo_nivel)
+        val faltamTexto = if (faltam == 1) stringResource(R.string.prog_falta_1)
+            else stringResource(R.string.prog_faltam, faltam)
+        val nomeSeguinte = seguinte?.let { stringResource(it.nome) }.orEmpty()
         Text(
             if (seguinte == null) {
-                buildAnnotatedString { append("Chegaste ao último nível.") }
+                buildAnnotatedString { append(ultimo) }
             } else {
-                val faltam = seguinte.desde - progresso.acertos
                 buildAnnotatedString {
-                    append(if (faltam == 1) "Falta 1 acerto para " else "Faltam $faltam acertos para ")
+                    append(faltamTexto); append(" ")
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Cores.invInk)) {
-                        append(seguinte.nome)
+                        append(nomeSeguinte)
                     }
                 }
             },
@@ -794,9 +808,9 @@ private fun CartaoProgresso(
         HorizontalDivider(color = Cores.invTrack, thickness = 1.dp)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth()) {
-            Estatistica(total, if (total == 1) "palavra" else "palavras", Modifier.weight(1f))
-            Estatistica(sabidas, "que já sabes", Modifier.weight(1f))
-            Estatistica(sequencia, if (sequencia == 1) "dia seguido" else "dias seguidos", Modifier.weight(1f))
+            Estatistica(total, stringResource(if (total == 1) R.string.prog_palavra else R.string.prog_palavras), Modifier.weight(1f))
+            Estatistica(sabidas, stringResource(R.string.prog_que_ja_sabes), Modifier.weight(1f))
+            Estatistica(sequencia, stringResource(if (sequencia == 1) R.string.prog_dia_seguido else R.string.prog_dias_seguidos), Modifier.weight(1f))
         }
         // Rever à mão: para toda a gente, até ao limite do dia.
         if (porRever > 0) {
@@ -834,9 +848,9 @@ private fun FaixaRever(
     ) {
         Text(
             when {
-                !podeRever -> "Já reviste $LIMITE_MANUAL_POR_DIA hoje. Amanhã há mais."
-                porRever == 1 -> "1 palavra por rever"
-                else -> "$porRever palavras por rever"
+                !podeRever -> stringResource(R.string.rever_limite, LIMITE_MANUAL_POR_DIA)
+                porRever == 1 -> stringResource(R.string.rever_1)
+                else -> stringResource(R.string.rever_n, porRever)
             },
             style = Estilo.controloForte,
             color = cor,
@@ -871,7 +885,7 @@ private fun ListaCandidatos(
         BarraVoltar(aoVoltar)
         LazyColumn(contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)) {
             item {
-                Overline("Mais do que uma palavra corresponde")
+                Overline(stringResource(R.string.cand_titulo))
                 Spacer(Modifier.height(10.dp))
             }
             items(candidatos) { c ->
@@ -885,9 +899,9 @@ private fun ListaCandidatos(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(c.lemma, style = Estilo.linhaLema, color = Cores.ink)
-                        val via = c.viaForma?.let { " · via $it" } ?: ""
+                        val via = c.viaForma?.let { " · " + stringResource(R.string.cand_via, it) } ?: ""
                         val classe = c.pos.takeIf { it.isNotBlank() && it != "desconhecido" }
-                            ?.let(::rotuloPos).orEmpty()
+                            ?.let { rotuloPos(it, linguaDaAppAgora()) }.orEmpty()
                         if (classe.isNotEmpty() || via.isNotEmpty()) {
                             Text(
                                 (classe + via).removePrefix(" · "),
@@ -946,10 +960,12 @@ private fun VistaEntrada(
                 // (O "Corrigir" esteve aqui, num menu ⋮, até à 1.24: agora é
                 // um botão por baixo das definições, onde se está a ler.)
                 IconButton(onClick = aoPartilhar, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Rounded.Share, "Partilhar", tint = Cores.ink)
+                    Icon(Icons.Rounded.Share, stringResource(R.string.ent_partilhar), tint = Cores.ink)
                 }
             },
         )
+        val linguaApp = linguaDaAppAgora()
+        val nomeLinguaEntrada = stringResource(Lingua.nome(entrada.lingua))
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 28.dp),
@@ -960,8 +976,8 @@ private fun VistaEntrada(
                 // ("substantivo · adjetivo"); com um dicionário anterior à
                 // 1.21, só a do lema, como antes.
                 // Uma palavra inglesa diz que o é, à frente da classe.
-                val classe = (listOfNotNull(Lingua.nome(entrada.lingua).takeIf { entrada.lingua != Lingua.PT })
-                    + entrada.classes.map { rotuloPos(it) })
+                val classe = (listOfNotNull(nomeLinguaEntrada.takeIf { entrada.lingua != Lingua.PT })
+                    + entrada.classes.map { rotuloPos(it, linguaApp) })
                     .takeIf { it.isNotEmpty() }?.joinToString(" · ")
                 if (classe != null || entrada.silabas != null) {
                     Spacer(Modifier.height(8.dp))
@@ -981,10 +997,12 @@ private fun VistaEntrada(
                 }
                 if (guardada != null) {
                     Spacer(Modifier.height(14.dp))
+                    val naColecao = stringResource(R.string.ent_na_colecao)
+                    val pagina = guardada.page?.let { stringResource(R.string.ent_pagina, it.toString()) }
                     val partes = buildList {
-                        add("Na tua coleção")
+                        add(naColecao)
                         guardada.livro?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        guardada.page?.let { add("p. $it") }
+                        pagina?.let { add(it) }
                     }
                     Pilula(
                         partes.joinToString(" · "),
@@ -1016,7 +1034,7 @@ private fun VistaEntrada(
                     if (sinonimos.isEmpty()) {
                         if (significadoProprio == null) {
                             Text(
-                                "Está no dicionário, mas sem significado atribuído.",
+                                stringResource(R.string.ent_sem_significado),
                                 style = Estilo.corpo,
                                 color = Cores.ink2,
                             )
@@ -1024,7 +1042,7 @@ private fun VistaEntrada(
                         }
                     } else {
                         Text(
-                            "Sem definição, mas é o mesmo que:",
+                            stringResource(R.string.ent_o_mesmo_que_sem_def),
                             style = Estilo.corpo,
                             color = Cores.ink2,
                         )
@@ -1056,7 +1074,7 @@ private fun VistaEntrada(
               if (numeradas.size > 1) {
                 item(key = "classe-$classeDoGrupo") {
                     Text(
-                        rotuloPos(classeDoGrupo),
+                        rotuloPos(classeDoGrupo, linguaApp),
                         style = Estilo.classe,
                         color = Cores.accentInk,
                         modifier = Modifier.padding(top = if (g == 0) 0.dp else 8.dp, bottom = 10.dp),
@@ -1105,8 +1123,10 @@ private fun VistaEntrada(
             // botão a sério por baixo das definições, e não um item no menu.
             item(key = "corrigir") {
                 BotaoContornado(
-                    if (entrada.acecoes.isEmpty() && significadoProprio == null) "Acrescentar um significado"
-                    else "Corrigir ou acrescentar",
+                    stringResource(
+                        if (entrada.acecoes.isEmpty() && significadoProprio == null) R.string.ent_acrescentar
+                        else R.string.ent_corrigir
+                    ),
                     { acecaoACorrigir = null; aCorrigir = true },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 22.dp),
                     icone = Icons.Rounded.EditNote,
@@ -1119,7 +1139,7 @@ private fun VistaEntrada(
             if (soltos.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(6.dp))
-                    Overline("Exemplos de uso")
+                    Overline(stringResource(R.string.ent_exemplos))
                     Spacer(Modifier.height(10.dp))
                 }
                 items(soltos) {
@@ -1132,7 +1152,7 @@ private fun VistaEntrada(
                 item {
                     Spacer(Modifier.height(12.dp))
                     entrada.relacionadas.groupBy { it.relacao }.forEach { (relacao, lista) ->
-                        Overline(rotuloRelacao(relacao))
+                        Overline(rotuloRelacao(relacao)?.let { stringResource(it) } ?: relacao.replaceFirstChar { it.uppercase() })
                         Spacer(Modifier.height(10.dp))
                         // Tocáveis: um sinónimo é uma palavra que também se
                         // pode não conhecer.
@@ -1170,17 +1190,17 @@ private fun VistaEntrada(
                 ) {
                     Icon(Icons.Rounded.Check, null, tint = Cores.ok, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Registada", style = Estilo.botao, color = Cores.ok)
+                    Text(stringResource(R.string.ent_registada), style = Estilo.botao, color = Cores.ok)
                 }
                 Spacer(Modifier.width(10.dp))
                 BotaoContornado(
-                    "Editar", aoRegistar,
+                    stringResource(R.string.ent_editar), aoRegistar,
                     icone = Icons.Rounded.EditNote,
                     altura = 54.dp,
                 )
             } else {
                 BotaoPrincipal(
-                    "Registar", aoRegistar,
+                    stringResource(R.string.ent_registar), aoRegistar,
                     icone = Icons.Rounded.BookmarkAdd,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1202,8 +1222,8 @@ private fun BlocoSignificadoProprio(texto: String, aoTocar: () -> Unit) {
             .clickable(onClick = aoTocar),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Overline("O teu significado", Modifier.weight(1f))
-            Icon(Icons.Rounded.EditNote, "Mudar", tint = Cores.ink3, modifier = Modifier.size(18.dp))
+            Overline(stringResource(R.string.ent_teu_significado), Modifier.weight(1f))
+            Icon(Icons.Rounded.EditNote, stringResource(R.string.ent_mudar), tint = Cores.ink3, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.height(6.dp))
         Text(texto, style = Estilo.acecao, color = Cores.ink)
@@ -1223,7 +1243,7 @@ private fun CaixaCorrecao(c: CorrecaoGuardada, aoTocar: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(
-            if (c.enviadaEm != null) "A tua correção · enviada" else "A tua correção",
+            stringResource(if (c.enviadaEm != null) R.string.ent_tua_correcao_enviada else R.string.ent_tua_correcao),
             style = Estilo.ajuda,
             color = Cores.accentInk,
         )
@@ -1328,19 +1348,20 @@ private fun CaixaExemplo(exemplo: Exemplo, desenvolvedor: Boolean) {
                 if (exemplo.gerado) {
                     Icon(
                         Icons.Rounded.AutoAwesome,
-                        contentDescription = "exemplo gerado",
+                        contentDescription = stringResource(R.string.ent_exemplo_gerado),
                         tint = Cores.accentInk,
                         modifier = Modifier.size(13.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                 }
+                val gerado = stringResource(R.string.ent_gerado)
                 Text(
                     buildString {
                         append(exemplo.fonte)
                         if (desenvolvedor) {
                             exemplo.referencia?.let { append(" · ").append(it) }
                         }
-                        if (exemplo.gerado) append(" · gerado")
+                        if (exemplo.gerado) append(" · ").append(gerado)
                     },
                     style = Estilo.meta,
                     color = Cores.ink2,
@@ -1358,10 +1379,11 @@ private fun CaixaExemplo(exemplo: Exemplo, desenvolvedor: Boolean) {
  * aceções e a assinatura da app.
  */
 private fun partilharEntrada(context: android.content.Context, entrada: Entrada) {
+    val linguaApp = pt.jorges15.palavrame.LinguaDaApp.emUso(context)
     val texto = buildString {
         append(entrada.lemma)
         entrada.pos.takeIf { it.isNotBlank() && it != "desconhecido" }
-            ?.let { append(" (").append(rotuloPos(it)).append(")") }
+            ?.let { append(" (").append(rotuloPos(it, linguaApp)).append(")") }
         append("\n\n")
         if (entrada.acecoes.isNotEmpty()) {
             entrada.acecoes.take(5).forEachIndexed { i, a ->
@@ -1370,7 +1392,7 @@ private fun partilharEntrada(context: android.content.Context, entrada: Entrada)
         } else {
             val sin = entrada.relacionadas.filter { it.relacao == "sinonimo" }
             if (sin.isNotEmpty()) {
-                append("O mesmo que: ")
+                append(context.getString(R.string.ent_o_mesmo_que)).append(" ")
                 append(sin.take(6).joinToString(", ") { it.lemma })
                 append("\n")
             }
@@ -1447,7 +1469,7 @@ private fun NaoEncontrada(
                 .padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 28.dp),
         ) {
             if (termo.isNotBlank()) {
-                Overline("Procuraste")
+                Overline(stringResource(R.string.nao_procuraste))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     termo,
@@ -1460,20 +1482,20 @@ private fun NaoEncontrada(
                 Spacer(Modifier.height(14.dp))
                 Text(
                     if (linguas.size > 1)
-                        "Não está no dicionário de ${Lingua.nome(lingua).lowercase()}. Pode ser só um erro de escrita."
-                    else "Não está no dicionário. Pode ser só um erro de escrita.",
+                        stringResource(R.string.nao_no_dicionario_de, stringResource(Lingua.nomeNaFrase(lingua)))
+                    else stringResource(R.string.nao_no_dicionario),
                     style = Estilo.corpo,
                     color = Cores.ink2,
                 )
             } else {
-                Text("Não encontrei essa palavra.", style = Estilo.corpo, color = Cores.ink2)
+                Text(stringResource(R.string.nao_encontrei), style = Estilo.corpo, color = Cores.ink2)
             }
 
             // Está no outro dicionário: um toque e procura-se lá.
             existeNaOutra?.let { outra ->
                 Spacer(Modifier.height(18.dp))
                 BotaoPrincipal(
-                    "Ver no dicionário de ${Lingua.nome(outra).lowercase()}",
+                    stringResource(R.string.nao_ver_em, stringResource(Lingua.nomeNaFrase(outra))),
                     { aoEscolherLingua(outra) },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1481,7 +1503,7 @@ private fun NaoEncontrada(
 
             if (parecidas.isNotEmpty()) {
                 Spacer(Modifier.height(22.dp))
-                Overline("Querias dizer")
+                Overline(stringResource(R.string.ini_querias_dizer))
                 Spacer(Modifier.height(10.dp))
                 parecidas.forEach { p ->
                     val forma = RoundedCornerShape(18.dp)
@@ -1523,7 +1545,7 @@ private fun NaoEncontrada(
                 Spacer(Modifier.height(22.dp))
                 if (jaGuardada) {
                     Pilula(
-                        "Já está na tua coleção",
+                        stringResource(R.string.nao_ja_na_colecao),
                         fundo = Cores.okSoft,
                         cor = Cores.ok,
                         icone = Icons.Rounded.Bookmark,
@@ -1532,7 +1554,7 @@ private fun NaoEncontrada(
                     if (significadoProprio.isNullOrBlank()) {
                         Spacer(Modifier.height(18.dp))
                         BotaoContornado(
-                            "Acrescentar um significado", { aSugerir = true },
+                            stringResource(R.string.ent_acrescentar), { aSugerir = true },
                             modifier = Modifier.fillMaxWidth(),
                             icone = Icons.Rounded.EditNote,
                             cor = Cores.accentInk,
@@ -1548,20 +1570,19 @@ private fun NaoEncontrada(
                             .padding(18.dp),
                     ) {
                         Text(
-                            "Registar mesmo assim",
+                            stringResource(R.string.nao_registar_assim),
                             style = Estilo.botao,
                             color = Cores.ink,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Podes guardá-la na tua coleção e escrever o que quer "
-                                + "dizer, se souberes. Depois podes submetê-la ao dicionário.",
+                            stringResource(R.string.nao_registar_texto),
                             style = Estilo.texto.copy(fontSize = 14.sp, lineHeight = 1.45.em),
                             color = Cores.ink2,
                         )
                         Spacer(Modifier.height(14.dp))
                         BotaoContornado(
-                            "Registar \"$termo\"", aoRegistar,
+                            stringResource(R.string.nao_registar_termo, termo), aoRegistar,
                             icone = Icons.Rounded.BookmarkAdd,
                             cor = Cores.ink,
                             borda = Cores.ink,
@@ -1574,14 +1595,15 @@ private fun NaoEncontrada(
 }
 
 /**
- * Rótulo em português, acentuado, para uma relação que a base guarda por slug
- * ASCII (`sinonimo`, `hiperonimo`...). É uma app de português: o que aparece
- * no ecrã leva os acentos, ainda que o slug interno não os tenha.
+ * O título de uma relação que a base guarda por slug ASCII (`sinonimo`,
+ * `hiperonimo`...), com os acentos que o slug não tem. Nula para uma relação
+ * desconhecida: aparece o slug, com maiúscula.
  */
-private fun rotuloRelacao(relacao: String): String = when (relacao) {
-    "sinonimo" -> "Sinónimos"
-    "antonimo" -> "Antónimos"
-    "hiperonimo" -> "Hiperónimos"
-    "hiponimo" -> "Hipónimos"
-    else -> relacao.replaceFirstChar { it.uppercase() }
+@androidx.annotation.StringRes
+private fun rotuloRelacao(relacao: String): Int? = when (relacao) {
+    "sinonimo" -> R.string.rel_sinonimos
+    "antonimo" -> R.string.rel_antonimos
+    "hiperonimo" -> R.string.rel_hiperonimos
+    "hiponimo" -> R.string.rel_hiponimos
+    else -> null
 }

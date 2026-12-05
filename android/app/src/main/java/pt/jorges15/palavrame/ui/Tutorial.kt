@@ -1,5 +1,8 @@
 package pt.jorges15.palavrame.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import pt.jorges15.palavrame.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -46,34 +49,14 @@ import pt.jorges15.palavrame.ui.theme.Estilo
  * novo, "Corrigir ou acrescentar", entre guardar e os livros.
  */
 
-private class PassoTutorial(val titulo: String, val texto: String)
+private class PassoTutorial(@StringRes val titulo: Int, @StringRes val texto: Int)
 
 private val PASSOS = listOf(
-    PassoTutorial(
-        "Encontraste uma palavra?",
-        "Escreve-a, ou seleciona-a no teu leitor de e-books e escolhe Palavra-me. "
-            + "Mesmo flexionada, a app chega à palavra. Em português ou em inglês: "
-            + "PT ou EN, na caixa de pesquisa.",
-    ),
-    PassoTutorial(
-        "Guarda-a com o livro",
-        "Com a página e a frase onde a encontraste. O livro que estás a ler já vem escolhido.",
-    ),
-    PassoTutorial(
-        "Falta um sentido?",
-        "Se uma definição está errada, ou falta o sentido em que a leste, toca em "
-            + "Corrigir ou acrescentar. Fica para ti, e podes submetê-lo ao dicionário.",
-    ),
-    PassoTutorial(
-        "Os teus livros, numa estante",
-        "O que estás a ler e a página onde vais, os lidos por ano e as datas de cada "
-            + "leitura. Adiciona livros no separador Livros.",
-    ),
-    PassoTutorial(
-        "E não as esqueças",
-        "Umas perguntas de vez em quando, sem pressa. Os lembretes são opcionais: "
-            + "ligas-os em Definições, quando quiseres.",
-    ),
+    PassoTutorial(R.string.tut_1_titulo, R.string.tut_1_texto),
+    PassoTutorial(R.string.tut_2_titulo, R.string.tut_2_texto),
+    PassoTutorial(R.string.tut_3_titulo, R.string.tut_3_texto),
+    PassoTutorial(R.string.tut_4_titulo, R.string.tut_4_texto),
+    PassoTutorial(R.string.tut_5_titulo, R.string.tut_5_texto),
 )
 
 /** O tutorial, em ecrã inteiro. `aoFechar` corre ao saltar ou ao começar. */
@@ -96,7 +79,7 @@ fun Tutorial(aoFechar: () -> Unit) {
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (passo > 0) {
                         IconButton(onClick = { passo-- }, modifier = Modifier.offset(x = (-12).dp)) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Passo anterior", tint = Cores.ink)
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.tut_anterior), tint = Cores.ink)
                         }
                     } else {
                         Logotipo()
@@ -106,7 +89,7 @@ fun Tutorial(aoFechar: () -> Unit) {
                         TextButton(
                             onClick = aoFechar,
                             colors = ButtonDefaults.textButtonColors(contentColor = Cores.ink2),
-                        ) { Text("Saltar", style = Estilo.controloForte.copy(fontSize = 14.sp)) }
+                        ) { Text(stringResource(R.string.tut_saltar), style = Estilo.controloForte.copy(fontSize = 14.sp)) }
                     }
                 }
 
@@ -118,12 +101,12 @@ fun Tutorial(aoFechar: () -> Unit) {
                 ) {
                     Ilustracao(passo)
                     Spacer(Modifier.height(28.dp))
-                    Overline("${passo + 1} de ${PASSOS.size}", cor = Cores.accentInk)
+                    Overline(stringResource(R.string.tut_passo_de, passo + 1, PASSOS.size), cor = Cores.accentInk)
                     Spacer(Modifier.height(8.dp))
-                    Text(PASSOS[passo].titulo, style = Estilo.grupoTitulo.copy(fontSize = 27.sp), color = Cores.ink)
+                    Text(stringResource(PASSOS[passo].titulo), style = Estilo.grupoTitulo.copy(fontSize = 27.sp), color = Cores.ink)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        PASSOS[passo].texto,
+                        stringResource(PASSOS[passo].texto),
                         style = Estilo.texto.copy(fontSize = 17.sp, lineHeight = 1.5.em),
                         color = Cores.ink2,
                     )
@@ -134,7 +117,7 @@ fun Tutorial(aoFechar: () -> Unit) {
                     Pontos(passo, PASSOS.size)
                     Spacer(Modifier.weight(1f))
                     BotaoPrincipal(
-                        if (ultimo) "Começar" else "Seguinte",
+                        stringResource(if (ultimo) R.string.tut_comecar else R.string.tut_seguinte),
                         aoTocar = { if (ultimo) aoFechar() else passo++ },
                         modifier = Modifier.widthIn(min = 140.dp),
                         altura = 52.dp,
@@ -148,8 +131,9 @@ fun Tutorial(aoFechar: () -> Unit) {
 /** Os pontos do progresso: o passo atual mais comprido. */
 @Composable
 private fun Pontos(atual: Int, total: Int) {
+    val descricaoPasso = stringResource(R.string.tut_passo, atual + 1, total)
     Row(
-        Modifier.semantics { contentDescription = "Passo ${atual + 1} de $total" },
+        Modifier.semantics { contentDescription = descricaoPasso },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         repeat(total) { i ->
@@ -202,7 +186,7 @@ private fun IlustracaoProcurar() {
         Row(
             Modifier.clip(RoundedCornerShape(10.dp)).background(Cores.invBg),
         ) {
-            listOf("Copiar", "Partilhar").forEach {
+            listOf(stringResource(R.string.tut_copiar), stringResource(R.string.ent_partilhar)).forEach {
                 Text(
                     it, style = Estilo.meta.copy(fontSize = 13.sp), color = Cores.invMuted,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
@@ -215,11 +199,14 @@ private fun IlustracaoProcurar() {
                 modifier = Modifier.background(Cores.accent).padding(horizontal = 11.dp, vertical = 8.dp),
             )
         }
+        val fraseA = stringResource(R.string.tut_frase_a)
+        val frasePalavra = stringResource(R.string.tut_frase_palavra)
+        val fraseB = stringResource(R.string.tut_frase_b)
         Text(
             buildAnnotatedString {
-                append("Ficou muito tempo à janela, os olhos ")
-                withStyle(SpanStyle(background = Cores.mark, color = Cores.ink)) { append("ensonados") }
-                append(", a ver a chuva cair no largo.")
+                append(fraseA); append(" ")
+                withStyle(SpanStyle(background = Cores.mark, color = Cores.ink)) { append(frasePalavra) }
+                append(fraseB)
             },
             style = Estilo.texto.copy(fontSize = 16.sp, lineHeight = 1.6.em),
             color = Cores.ink,
@@ -228,7 +215,7 @@ private fun IlustracaoProcurar() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = Cores.line)
         Text(
-            "ou escreve-a", style = Estilo.meta.copy(fontSize = 13.sp), color = Cores.ink3,
+            stringResource(R.string.tut_ou_escreve), style = Estilo.meta.copy(fontSize = 13.sp), color = Cores.ink3,
             modifier = Modifier.padding(horizontal = 10.dp),
         )
         HorizontalDivider(Modifier.weight(1f), color = Cores.line)
@@ -245,8 +232,8 @@ private fun IlustracaoProcurar() {
     ) {
         Icon(Icons.Rounded.Search, contentDescription = null, tint = Cores.ink3)
         Spacer(Modifier.width(10.dp))
-        Text("ensonados", style = Estilo.texto.copy(fontSize = 17.sp), color = Cores.ink, modifier = Modifier.weight(1f))
-        Text("ensonado", style = Estilo.meta.copy(fontSize = 12.sp), color = Cores.ink3)
+        Text(stringResource(R.string.tut_frase_palavra), style = Estilo.texto.copy(fontSize = 17.sp), color = Cores.ink, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.tut_lema), style = Estilo.meta.copy(fontSize = 12.sp), color = Cores.ink3)
         Spacer(Modifier.width(10.dp))
         // O PT/EN da caixa de pesquisa, com o português escolhido.
         Row(
@@ -271,10 +258,10 @@ private fun IlustracaoProcurar() {
 @Composable
 private fun IlustracaoGuardar() {
     Row(verticalAlignment = Alignment.Bottom) {
-        TextoMarcado("ensonado", Estilo.lema.copy(fontSize = 26.sp), modifier = Modifier.weight(1f))
-        Text("adjetivo", style = Estilo.texto.copy(fontStyle = FontStyle.Italic, fontSize = 14.sp), color = Cores.ink2)
+        TextoMarcado(stringResource(R.string.tut_lema), Estilo.lema.copy(fontSize = 26.sp), modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.tut_classe), style = Estilo.texto.copy(fontStyle = FontStyle.Italic, fontSize = 14.sp), color = Cores.ink2)
     }
-    CampoDeExemplo("Livro") {
+    CampoDeExemplo(stringResource(R.string.reg_livro)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier
@@ -283,12 +270,12 @@ private fun IlustracaoGuardar() {
                     .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Lombada(corDoLivro("Memorial do Convento") ?: Cores.accent, 8.dp, 16.dp)
+                Lombada(corDoLivro(stringResource(R.string.tut_livro)) ?: Cores.accent, 8.dp, 16.dp)
                 Spacer(Modifier.width(7.dp))
-                Text("Memorial do Convento", style = Estilo.controloForte.copy(fontSize = 13.sp), color = Cores.bg)
+                Text(stringResource(R.string.tut_livro), style = Estilo.controloForte.copy(fontSize = 13.sp), color = Cores.bg)
             }
             Text(
-                "Outro", style = Estilo.controlo.copy(fontSize = 13.sp), color = Cores.ink2,
+                stringResource(R.string.tut_outro), style = Estilo.controlo.copy(fontSize = 13.sp), color = Cores.ink2,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .border(1.dp, Cores.line, RoundedCornerShape(50))
@@ -297,11 +284,11 @@ private fun IlustracaoGuardar() {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CampoDeExemplo("Autor", Modifier.weight(1f)) { CaixaDeExemplo("José Saramago") }
-        CampoDeExemplo("Página", Modifier.width(84.dp)) { CaixaDeExemplo("214", destaque = true) }
+        CampoDeExemplo(stringResource(R.string.liv_campo_autor), Modifier.weight(1f)) { CaixaDeExemplo(stringResource(R.string.tut_autor)) }
+        CampoDeExemplo(stringResource(R.string.liv_campo_pagina), Modifier.width(84.dp)) { CaixaDeExemplo("214", destaque = true) }
     }
-    CampoDeExemplo("A frase") {
-        CaixaDeExemplo("\"...os olhos ensonados, a ver a chuva cair no largo.\"", italico = true)
+    CampoDeExemplo(stringResource(R.string.tut_a_frase)) {
+        CaixaDeExemplo(stringResource(R.string.tut_frase_curta), italico = true)
     }
 }
 
@@ -332,16 +319,16 @@ private fun CaixaDeExemplo(texto: String, destaque: Boolean = false, italico: Bo
 /** Uma aceção, o botão "Corrigir ou acrescentar" e o teu significado por cima. */
 @Composable
 private fun IlustracaoCorrigir() {
-    TextoMarcado("rebarbativo", Estilo.lema.copy(fontSize = 26.sp))
+    TextoMarcado(stringResource(R.string.tut_c_lema), Estilo.lema.copy(fontSize = 26.sp))
     Column {
-        Overline("O teu significado", cor = Cores.accentInk)
+        Overline(stringResource(R.string.ent_teu_significado), cor = Cores.accentInk)
         Spacer(Modifier.height(4.dp))
-        Text("Antipático, desagradável.", style = Estilo.acecao.copy(fontSize = 17.sp), color = Cores.ink)
+        Text(stringResource(R.string.tut_c_meu), style = Estilo.acecao.copy(fontSize = 17.sp), color = Cores.ink)
     }
     Row {
         Text("1", style = Estilo.numeroAcecao, color = Cores.accent, modifier = Modifier.width(22.dp))
         Text(
-            "Que tem rebarba; áspero.",
+            stringResource(R.string.tut_c_def),
             style = Estilo.texto.copy(fontSize = 15.sp, lineHeight = 1.45.em),
             color = Cores.ink2,
         )
@@ -357,7 +344,7 @@ private fun IlustracaoCorrigir() {
     ) {
         Icon(Icons.Rounded.EditNote, contentDescription = null, tint = Cores.accentInk, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Corrigir ou acrescentar", style = Estilo.controloForte, color = Cores.accentInk)
+        Text(stringResource(R.string.ent_corrigir), style = Estilo.controloForte, color = Cores.accentInk)
     }
     Row(
         Modifier
@@ -367,15 +354,15 @@ private fun IlustracaoCorrigir() {
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Significado guardado.", style = Estilo.meta.copy(fontSize = 13.sp), color = Cores.invInk, modifier = Modifier.weight(1f))
-        Text("Submeter", style = Estilo.controloForte.copy(fontSize = 13.sp), color = Cores.invFill)
+        Text(stringResource(R.string.pes_significado_guardado), style = Estilo.meta.copy(fontSize = 13.sp), color = Cores.invInk, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.tut_c_submeter), style = Estilo.controloForte.copy(fontSize = 13.sp), color = Cores.invFill)
     }
 }
 
 /** "A ler agora" com a página e o lápis, e uma prateleira de lidos. */
 @Composable
 private fun IlustracaoLivros() {
-    Overline("A ler agora", cor = Cores.accentInk)
+    Overline(stringResource(R.string.ini_a_ler), cor = Cores.accentInk)
     Row(
         Modifier
             .fillMaxWidth()
@@ -385,12 +372,12 @@ private fun IlustracaoLivros() {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CapaLivro("Memorial do Convento", "José Saramago", largura = 54.dp, altura = 78.dp, compacta = true)
+        CapaLivro(stringResource(R.string.tut_livro), stringResource(R.string.tut_autor), largura = 54.dp, altura = 78.dp, compacta = true)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Memorial do Convento", style = Estilo.grupoTitulo.copy(fontSize = 17.sp), color = Cores.ink)
+            Text(stringResource(R.string.tut_livro), style = Estilo.grupoTitulo.copy(fontSize = 17.sp), color = Cores.ink)
             Spacer(Modifier.height(4.dp))
-            Text("p. 214 de 480 · 14 palavras", style = Estilo.meta.copy(fontSize = 13.sp), color = Cores.ink2)
+            Text(stringResource(R.string.tut_l_progresso), style = Estilo.meta.copy(fontSize = 13.sp), color = Cores.ink2)
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(
                 progress = { 214f / 480f },
@@ -403,9 +390,9 @@ private fun IlustracaoLivros() {
         Spacer(Modifier.width(8.dp))
         Icon(Icons.Rounded.EditNote, contentDescription = null, tint = Cores.ink3)
     }
-    Overline("Lidos em 2026", cor = Cores.accentInk)
+    Overline(stringResource(R.string.tut_l_lidos), cor = Cores.accentInk)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf("Os Maias", "A Sibila", "Ensaio sobre a Cegueira", "Mensagem").forEach { titulo ->
+        stringResource(R.string.tut_l_estante).split("|").forEach { titulo ->
             BoxWithConstraints(Modifier.weight(1f)) {
                 CapaLivro(titulo, null, largura = maxWidth, altura = maxWidth * 1.45f, compacta = true)
             }
@@ -416,11 +403,11 @@ private fun IlustracaoLivros() {
 /** Uma pergunta, com a resposta certa marcada. */
 @Composable
 private fun IlustracaoRever() {
-    Overline("O que quer dizer")
-    TextoMarcado("soturno", Estilo.lema.copy(fontSize = 30.sp))
-    OpcaoDeExemplo("Que fala muito e depressa.")
-    OpcaoDeExemplo("Sombrio, triste, melancólico.", certa = true)
-    OpcaoDeExemplo("Feito com pouco cuidado.")
+    Overline(stringResource(R.string.jogo_o_que_quer_dizer))
+    TextoMarcado(stringResource(R.string.tut_r_lema), Estilo.lema.copy(fontSize = 30.sp))
+    OpcaoDeExemplo(stringResource(R.string.tut_r_op1))
+    OpcaoDeExemplo(stringResource(R.string.tut_r_op2), certa = true)
+    OpcaoDeExemplo(stringResource(R.string.tut_r_op3))
 }
 
 @Composable
@@ -440,6 +427,6 @@ private fun OpcaoDeExemplo(texto: String, certa: Boolean = false) {
             texto, style = Estilo.texto.copy(fontSize = 15.sp),
             color = if (certa) Cores.ink else Cores.ink2, modifier = Modifier.weight(1f),
         )
-        if (certa) Icon(Icons.Rounded.Check, "Certa", tint = Cores.ok)
+        if (certa) Icon(Icons.Rounded.Check, stringResource(R.string.jogo_certa), tint = Cores.ok)
     }
 }

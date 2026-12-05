@@ -25,13 +25,22 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Palavrame">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="locale|layoutDirection"
             android:windowSoftInputMode="adjustResize">
+
+            <!--
+              A mudança de língua (1.32) não recria a atividade: recriá-la
+              mostrava o ecrã preto por um instante. O Compose volta a
+              desenhar os textos na nova língua (ver `onConfigurationChanged`
+              na MainActivity, e `LinguaDaApp`).
+            -->
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -54,6 +54,14 @@ internal fun csvDeFalta(
 }
 
 /** Como cada caso se diz a uma pessoa: no email e na lista de seleção. */
+/** O mesmo, no ecrã (na língua da app; o email vai sempre em português). */
+@androidx.annotation.StringRes
+internal fun rotuloFaltaNoEcra(tipo: TipoFalta): Int = when (tipo) {
+    TipoFalta.NAO_ENCONTRADA -> pt.jorges15.palavrame.R.string.falta_nao_encontrada
+    TipoFalta.SEM_SIGNIFICADO -> pt.jorges15.palavrame.R.string.falta_sem_significado
+    TipoFalta.SENTIDO_EM_FALTA -> pt.jorges15.palavrame.R.string.falta_sentido
+}
+
 internal fun rotuloFalta(tipo: TipoFalta): String = when (tipo) {
     TipoFalta.NAO_ENCONTRADA -> "não está no dicionário"
     TipoFalta.SEM_SIGNIFICADO -> "sem significado"
