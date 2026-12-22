@@ -59,7 +59,15 @@ data class EstadoPesquisa(
      * para o ecrã oferecer "Ver em inglês". Nula no caso normal.
      */
     val existeNaOutra: String? = null,
-)
+) {
+    /** O início vazio: nada escrito, nada procurado. */
+    val noInicio: Boolean
+        get() = entrada == null && candidatos.isEmpty() && !procurou && texto.isBlank()
+
+    /** Há texto na caixa, mas ainda não se procurou: o ecrã das sugestões. */
+    val aMeioDeEscrever: Boolean
+        get() = entrada == null && candidatos.isEmpty() && !procurou && texto.isNotBlank()
+}
 
 /** Um livro já na coleção, com o autor que lhe ficou associado (se algum). */
 data class Livro(val titulo: String, val autor: String?, val lingua: String = Lingua.PT)
@@ -85,10 +93,8 @@ class PesquisaViewModel(
     private val _estado = MutableStateFlow(EstadoPesquisa())
     val estado: StateFlow<EstadoPesquisa> = _estado.asStateFlow()
 
-    // Histórico de palavras visitadas, para o "retroceder" andar palavra a
-    // palavra como um navegador. Só se toca na thread principal (as mutações
-    // de estado acontecem sempre aí), portanto não precisa de sincronização.
-    private val historico = ArrayDeque<Entrada>()
+    // Os ecrãs por onde se passou, para o "retroceder" (ver a classe).
+    private val historico = HistoricoPesquisa()
 
     // Frase de contexto vinda de uma seleção multi-palavra no leitor de
     // e-books, para pré-preencher o campo da frase no registo. Sobrevive a
@@ -189,11 +195,12 @@ class PesquisaViewModel(
     fun escolherLingua(lingua: String) {
         if (lingua == _estado.value.lingua || lingua !in linguas) return
         val antes = _estado.value
-        historico.clear()
+        historico.mudarLingua(lingua)
         _estado.value = antes.copy(lingua = lingua, existeNaOutra = null, entrada = null, candidatos = emptyList())
         when {
-            antes.entrada != null -> procurar(antes.entrada.lemma)
-            antes.procurou -> procurar(antes.texto)
+            // Sem guardar no histórico: o ecrã de antes era do outro dicionário.
+            antes.entrada != null -> procurar(antes.entrada.lemma, guardar = false)
+            antes.procurou -> procurar(antes.texto, guardar = false)
             antes.texto.isNotEmpty() -> escrever(antes.texto)
         }
     }
@@ -258,11 +265,13 @@ class PesquisaViewModel(
         // ecrã dá prioridade à entrada aberta, e nem a lista de começos nem o
         // "Querias dizer" chegavam a aparecer. A palavra fica no histórico, e o
         // "retroceder" volta a ela.
-        _estado.value.entrada?.let { historico.addLast(it) }
-        _estado.value = _estado.value.copy(
+        val antes = _estado.value
+        val novo = antes.copy(
             texto = texto, procurou = false, parecidas = emptyList(),
             entrada = null, candidatos = emptyList(),
         )
+        if (antes.entrada != null) historico.guardar(antes, novo)
+        _estado.value = novo
         aEscrever?.cancel()
         aEscrever = viewModelScope.launch {
             val sugestoes = withContext(Dispatchers.IO) {
@@ -319,8 +328,14 @@ class PesquisaViewModel(
      * uma palavra a partir de outro ecrã (a Coleção): só se muda para o
      * separador Procurar nessa altura, senão o primeiro instante mostrava o
      * ecrã inicial, ainda sem a palavra.
+     *
+     * `guardar` põe o ecrã atual no histórico, para o "retroceder" voltar a ele.
      */
-    fun procurar(texto: String = _estado.value.texto, depois: () -> Unit = {}) {
+    fun procurar(
+        texto: String = _estado.value.texto,
+        guardar: Boolean = true,
+        depois: () -> Unit = {},
+    ) {
         aEscrever?.cancel()   // a pesquisa substitui as sugestões da escrita
         viewModelScope.launch {
             val candidatos = withContext(Dispatchers.IO) {
@@ -344,8 +359,8 @@ class PesquisaViewModel(
                 }
             } else null
 
-            empilhar(entrada)
-            _estado.value = _estado.value.copy(
+            val antes = _estado.value
+            val novo = antes.copy(
                 texto = texto,
                 sugestoes = emptyList(),
                 candidatos = candidatos,
@@ -354,6 +369,8 @@ class PesquisaViewModel(
                 parecidas = parecidas,
                 existeNaOutra = existeNaOutra,
             )
+            if (guardar) historico.guardar(antes, novo)
+            _estado.value = novo
             depois()
         }
     }
@@ -361,60 +378,50 @@ class PesquisaViewModel(
     /**
      * Abre uma palavra da coleção, pela chave (`chaveDe`): procura-a no
      * dicionário da língua dela, seja qual for a escolhida.
+     *
+     * Começa um histórico novo: daqui, o "retroceder" volta à Coleção (ou ao
+     * livro), e não ao que tinha ficado aberto em Procurar.
      */
     fun procurarGuardada(chave: String, depois: () -> Unit = {}) {
         val l = linguaDaChave(chave)
+        historico.limpar()
         if (l in linguas && l != _estado.value.lingua) {
-            historico.clear()
             _estado.value = _estado.value.copy(lingua = l, entrada = null, candidatos = emptyList())
         }
-        procurar(lemaDaChave(chave), depois)
+        procurar(lemaDaChave(chave), guardar = false, depois = depois)
     }
 
     fun abrir(candidato: Candidato) {
         viewModelScope.launch {
             val entrada = withContext(Dispatchers.IO) { dicionario?.entrada(candidato.lemmaId) }
-            empilhar(entrada)
-            _estado.value = _estado.value.copy(entrada = entrada)
-        }
-    }
-
-    /** Guarda a palavra atual no histórico antes de a trocar por outra. */
-    private fun empilhar(nova: Entrada?) {
-        val atual = _estado.value.entrada
-        if (nova != null && atual != null && atual.lemmaId != nova.lemmaId) {
-            historico.addLast(atual)
+            val antes = _estado.value
+            val novo = antes.copy(entrada = entrada)
+            historico.guardar(antes, novo)
+            _estado.value = novo
         }
     }
 
     /**
-     * Volta à palavra anterior, se houver. Devolve `false` quando o histórico
-     * está vazio — aí o ecrã trata o "retroceder" como dantes (fecha a entrada).
+     * Volta ao ecrã anterior, tal como estava: a palavra, a lista de opções,
+     * ou o que se tinha escrito com as sugestões. Devolve `false` quando o
+     * histórico está vazio, e aí é o ecrã que decide para onde se vai.
      */
-    fun voltarEntrada(): Boolean {
-        val anterior = historico.removeLastOrNull() ?: return false
-        _estado.value = _estado.value.copy(
-            texto = anterior.lemma,
-            entrada = anterior,
-            candidatos = emptyList(),
-            sugestoes = emptyList(),
-            procurou = true,
-            parecidas = emptyList(),
-        )
+    fun voltar(): Boolean {
+        val anterior = historico.voltar() ?: return false
+        aEscrever?.cancel()
+        _estado.value = anterior
+        // As sugestões podiam não ter chegado quando se saiu dali: refazem-se.
+        if (anterior.aMeioDeEscrever) escrever(anterior.texto)
         return true
     }
 
     /** Limpa a pesquisa e volta ao ecrã vazio. */
     fun limpar() {
         aEscrever?.cancel()
-        historico.clear()
+        historico.limpar()
         _fraseSugerida.value = null
         // A língua escolhida fica: limpar a pesquisa não é mudar de livro.
         _estado.value = EstadoPesquisa(lingua = _estado.value.lingua)
-    }
-
-    fun fecharEntrada() {
-        _estado.value = _estado.value.copy(entrada = null)
     }
 
     fun registar(palavra: PalavraGuardada) {

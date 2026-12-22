@@ -471,7 +471,7 @@
 
     <!-- Tutorial -->
     <string name="tut_1_titulo">Found a word?</string>
-    <string name="tut_1_texto">Type it, or select it in your e-book reader and choose Palavra-me. Even inflected, the app gets to the word. In Portuguese or English: PT or EN, in the search box.</string>
+    <string name="tut_1_texto">Type it, or select it in your e-book reader and choose Palavra-me. Even inflected, the app gets to the word. In Portuguese or English: PT or EN, in the search box. Inside a definition, tap a word to open it.</string>
     <string name="tut_2_titulo">Save it with the book</string>
     <string name="tut_2_texto">With the page and the sentence where you found it. The book you\'re reading is already selected.</string>
     <string name="tut_3_titulo">A meaning missing?</string>

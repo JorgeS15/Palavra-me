@@ -464,7 +464,7 @@
 
     <!-- Tutorial -->
     <string name="tut_1_titulo">Encontraste uma palavra?</string>
-    <string name="tut_1_texto">Escreve-a, ou seleciona-a no teu leitor de e-books e escolhe Palavra-me. Mesmo flexionada, a app chega à palavra. Em português ou em inglês: PT ou EN, na caixa de pesquisa.</string>
+    <string name="tut_1_texto">Escreve-a, ou seleciona-a no teu leitor de e-books e escolhe Palavra-me. Mesmo flexionada, a app chega à palavra. Em português ou em inglês: PT ou EN, na caixa de pesquisa. Dentro de uma definição, toca numa palavra para a abrir.</string>
     <string name="tut_2_titulo">Guarda-a com o livro</string>
     <string name="tut_2_texto">Com a página e a frase onde a encontraste. O livro que estás a ler já vem escolhido.</string>
     <string name="tut_3_titulo">Falta um sentido?</string>

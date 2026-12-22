@@ -50,6 +50,16 @@ class Novidades(
 
 /** As notas por `versionCode`. Só as versões com algo a contar. */
 val NOVIDADES: Map<Int, Novidades> = mapOf(
+    42 to Novidades(          // 1.33.0 (a 1.32.1 não teve notas)
+        itens = listOf(
+            "Não conheces uma palavra da definição? Toca nela, e abre-se o significado dela.",
+            "Voltar atrás leva-te à pesquisa como a deixaste, com o que escreveste e as opções que tinhas visto.",
+        ),
+        itensEn = listOf(
+            "Don't know a word in a definition? Tap it to open its own meaning.",
+            "Going back takes you to your search as you left it, with what you typed and the options you had seen.",
+        ),
+    ),
     40 to Novidades(          // 1.32.0: a app em inglês
         itens = listOf(
             "A Palavra-me também fala inglês. Segue a língua do telemóvel, e muda-se em Definições, Língua.",

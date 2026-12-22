@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
@@ -192,17 +194,17 @@ fun EcraPesquisa(
         if (estado.entrada != null) focus.clearFocus()
     }
 
-    // Da palavra: anda palavra a palavra pelo histórico; sem histórico, volta
-    // à lista de candidatos se a havia, senão ao início. Da "não encontrada":
-    // volta ao campo com o termo escrito, para o corrigir. A meio de escrever:
-    // limpa. Só no início vazio é que o "retroceder" do sistema sai da app.
+    // Volta ao ecrã anterior, pelo histórico: a palavra de onde se veio, a
+    // lista de opções, ou o que se tinha escrito com as sugestões. Acabado o
+    // histórico, volta ao início; da "não encontrada", ao campo com o termo
+    // escrito, para o corrigir. A meio de escrever: limpa. Só no início vazio
+    // é que o "retroceder" do sistema sai da app.
     //
     // Se a palavra foi aberta a partir da Coleção, acabado o histórico volta-se
     // à Coleção (`aoSairParaOrigem`), e não ao início: é de lá que se veio.
     val voltar: () -> Unit = {
         when {
-            estado.entrada != null && vm.voltarEntrada() -> Unit
-            estado.entrada != null && estado.candidatos.size > 1 -> vm.fecharEntrada()
+            vm.voltar() -> Unit
             aoSairParaOrigem != null &&
                 (estado.entrada != null || estado.candidatos.isNotEmpty() || estado.procurou) ->
                 aoSairParaOrigem()
@@ -966,8 +968,14 @@ private fun VistaEntrada(
         )
         val linguaApp = linguaDaAppAgora()
         val nomeLinguaEntrada = stringResource(Lingua.nome(entrada.lingua))
+        // Cada palavra abre no topo: seguir uma palavra do fundo da entrada
+        // deixava a nova a meio, com a posição da anterior.
+        val posicao = rememberSaveable(entrada.lingua, entrada.lemmaId, saver = LazyListState.Saver) {
+            LazyListState()
+        }
         LazyColumn(
             Modifier.weight(1f),
+            state = posicao,
             contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 28.dp),
         ) {
             item {
@@ -1098,7 +1106,7 @@ private fun VistaEntrada(
                                 color = Cores.ink2,
                             )
                         }
-                        DefinicaoComRemissao(acecao, aoSeguir)
+                        DefinicaoComRemissao(acecao, entrada.lingua, aoSeguir)
                         // A proveniência de cada aceção é ferramenta de quem
                         // constrói a base; a atribuição cumpre-se no ecrã de
                         // licenças.
@@ -1258,12 +1266,15 @@ private fun CaixaCorrecao(c: CorrecaoGuardada, aoTocar: () -> Unit) {
  * para voltar, como os sinónimos), e a definição dele aparece por baixo, para
  * a resposta estar à vista sem tocar. Antes era só texto, e a pessoa tinha de
  * procurar o destino à mão.
+ *
+ * As outras palavras da definição também se abrem com um toque
+ * (`TextoTocavel`), sem sublinhado: são todas, e a leitura não se estraga.
  */
 @Composable
-private fun DefinicaoComRemissao(acecao: Acecao, aoSeguir: (String) -> Unit) {
+private fun DefinicaoComRemissao(acecao: Acecao, lingua: String, aoSeguir: (String) -> Unit) {
     val destino = acecao.remetePara
     if (destino == null) {
-        Text(acecao.definicao, style = Estilo.acecao, color = Cores.ink)
+        TextoTocavel(AnnotatedString(acecao.definicao), lingua, Estilo.acecao, Cores.ink, aoSeguir)
         return
     }
     val estiloLigacao = TextLinkStyles(
@@ -1288,17 +1299,19 @@ private fun DefinicaoComRemissao(acecao: Acecao, aoSeguir: (String) -> Unit) {
             }
         }
     }
-    Text(anotado, style = Estilo.acecao, color = Cores.ink)
+    TextoTocavel(anotado, lingua, Estilo.acecao, Cores.ink, aoSeguir)
     acecao.definicaoDoDestino?.let { def ->
         Spacer(Modifier.height(4.dp))
-        Text(
+        TextoTocavel(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(destino) }
                 append(": ")
                 append(def)
             },
-            style = Estilo.texto.copy(fontSize = 14.5.sp, lineHeight = 1.45.em),
-            color = Cores.ink2,
+            lingua,
+            Estilo.texto.copy(fontSize = 14.5.sp, lineHeight = 1.45.em),
+            Cores.ink2,
+            aoSeguir,
         )
     }
 }

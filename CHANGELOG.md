@@ -12,6 +12,32 @@ nova sobe o MINOR.
 Nota: no esquema do `dicionario.db`, uma subida de MINOR pode trazer
 alterações incompatíveis enquanto o pipeline estiver antes da 1.0.0.
 
+## [app v1.33.0] - por publicar (versionCode 42)
+
+De um comentário na Play Store: abrir as palavras de uma definição, e voltar
+à pesquisa sem a repetir.
+
+### Added
+
+- **As palavras de uma definição abrem-se com um toque.** Até aqui só os
+  sinónimos e as remissões ("Ver ação") eram tocáveis. Não levam sublinhado;
+  a palavra premida fica marcada. Só contam as de três letras ou mais, e em
+  português o pronome agarrado ao verbo sai antes de procurar ("diz-se" abre
+  "dizer"). A lógica está em `palavraTocada`, testada na JVM. Com o TalkBack,
+  tocáveis continuam a ser só as remissões e os sinónimos.
+
+### Fixed
+
+- **Voltar atrás perdia a pesquisa.** O histórico guardava só as palavras
+  abertas: tocar numa sugestão, ou num "Querias dizer", e voltar dava o
+  início vazio; e da lista de opções, abrir uma palavra e depois um sinónimo
+  dela perdia a lista. Guarda agora cada ecrã por inteiro
+  (`HistoricoPesquisa`): o que se escreveu, as sugestões e as opções.
+- Uma palavra aberta a partir de outra aparece no topo, e não a meio, na
+  posição em que se estava na anterior.
+- Da Coleção ou de um livro, voltar atrás já não passa por uma palavra que
+  tivesse ficado aberta em Procurar.
+
 ## [app v1.32.1] - por publicar (versionCode 41)
 
 ### Fixed
