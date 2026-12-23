@@ -12,7 +12,43 @@ nova sobe o MINOR.
 Nota: no esquema do `dicionario.db`, uma subida de MINOR pode trazer
 alterações incompatíveis enquanto o pipeline estiver antes da 1.0.0.
 
-## [app v1.33.0] - por publicar (versionCode 42)
+## [0.36.1] - 2026-12-22 · app v1.33.1 - por publicar (versionCode 43)
+
+De uma revisão do código todo. Os dois dicionários foram reconstruídos: a app
+instala-os outra vez ao atualizar.
+
+### Fixed
+
+- **Inglês: os exemplos aparecem no significado deles.** 120 596 dos 213 264
+  estavam soltos no fim da página: as aceções inglesas numeravam-se de 0, e a
+  escrita da base lia o 0 como "sem aceção". Numeram-se agora de 1, como as
+  portuguesas, e o `validar` recusa uma base com números abaixo de 1. A app lê
+  até 200 exemplos por palavra (eram 40, e 67 palavras inglesas têm mais).
+- **Português: exemplos no significado errado**, cerca de 1560, do Wikcionário
+  ("três civis foram baleados" em "Relativo às Ilhas Baleares"). Ao juntar as
+  classes de uma palavra as aceções mudavam de número e os exemplos não.
+- **Rodar o telemóvel durante a instalação do dicionário** podia começar uma
+  segunda cópia por cima da primeira. A instalação passa a ser da app, e uma de
+  cada vez.
+- **Uma pesquisa lenta já não tapa o que se fez a seguir** (escrever, voltar,
+  mudar de língua, abrir outra palavra), nem procura no dicionário errado.
+- **As correções a uma definição seguem o texto dela**, e não o número, que
+  muda com o dicionário. Também ao importar uma cópia.
+- Criar um livro, ou mudar-lhe o título, já não fecha a página dele.
+- Rodar o telemóvel a meio de editar uma palavra da Coleção, ou de corrigir ou
+  acrescentar um significado, já não perde o que se escreveu.
+- Acrescentar um significado a uma palavra já guardada com outra maiúscula não
+  cria uma segunda.
+- Duas mensagens de erro ficavam em português com a app em inglês.
+- Pipeline: `validar` e `empacotar` leem a língua na própria base (a inglesa
+  reprovava sempre em `--distribuicao`), e uma fonte que falhe a meio para a
+  build, em vez de deixar uma base incompleta.
+
+### Removed
+
+- `Diagnostico.kt`, vazio, e duas funções sem uso em `merger.py`.
+
+## [app v1.33.0] - 2026-12-22 (versionCode 42)
 
 De um comentário na Play Store: abrir as palavras de uma definição, e voltar
 à pesquisa sem a repetir.
@@ -38,7 +74,7 @@ De um comentário na Play Store: abrir as palavras de uma definição, e voltar
 - Da Coleção ou de um livro, voltar atrás já não passa por uma palavra que
   tivesse ficado aberta em Procurar.
 
-## [app v1.32.1] - por publicar (versionCode 41)
+## [app v1.32.1] - 2026-12 (versionCode 41)
 
 ### Fixed
 

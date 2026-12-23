@@ -427,6 +427,7 @@
     <string name="jogo_rever_mais">Review more</string>
     <string name="bk_nao_escrevi">Couldn\'t write to the file.</string>
     <string name="bk_falhou_export">The export failed.</string>
+    <string name="bk_falhou_import">The import failed.</string>
     <string name="bk_nao_li">Couldn\'t read the file.</string>
     <string name="bk_nao_e_copia">This doesn\'t look like a Palavra-me backup.</string>
 

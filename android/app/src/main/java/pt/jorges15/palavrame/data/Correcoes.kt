@@ -22,8 +22,10 @@ import kotlinx.coroutines.flow.Flow
  *
  * Como as palavras, liga-se ao dicionário por TEXTO (o lema e a definição tal
  * como estava), nunca por id: uma atualização do dicionário reordena ids.
- * `acecaoOrd` serve para a mostrar no sítio certo enquanto o dicionário não
- * muda; `acecaoTexto` diz à curadoria o que estava escrito.
+ * É `acecaoTexto` que diz de que aceção é (`emparelharCorrecoes`): o número,
+ * `acecaoOrd`, muda quando uma atualização acrescenta ou reordena aceções. Se
+ * a definição corrigida deixou de existir, a correção não se mostra na palavra,
+ * mas continua guardada e nas sugestões por enviar.
  *
  * Não depende da coleção: corrige-se uma definição de uma palavra que não se
  * registou.
@@ -48,10 +50,80 @@ data class CorrecaoGuardada(
     @ColumnInfo(name = "enviada_em") val enviadaEm: Long? = null,
 )
 
+/**
+ * De que aceção de hoje é cada correção: número da aceção -> correção.
+ *
+ * Pelo texto da definição. O número só desempata duas aceções com o mesmo
+ * texto, e serve sozinho quando o texto não ficou guardado.
+ */
+internal fun emparelharCorrecoes(
+    correcoes: List<CorrecaoGuardada>,
+    acecoes: List<Acecao>,
+): Map<Int, CorrecaoGuardada> {
+    if (correcoes.isEmpty()) return emptyMap()
+    val textos = acecoes.associate { it.ord to Texto.normalizar(it.definicao) }
+    val pares = LinkedHashMap<Int, CorrecaoGuardada>()
+    val porColocar = correcoes.filterNot { c ->
+        val texto = Texto.normalizar(c.acecaoTexto)
+        val certa = c.acecaoOrd in textos && (texto.isEmpty() || textos[c.acecaoOrd] == texto)
+        if (certa) pares[c.acecaoOrd] = c
+        certa
+    }
+    for (c in porColocar) {
+        val texto = Texto.normalizar(c.acecaoTexto)
+        val ord = acecoes.firstOrNull { it.ord !in pares && textos[it.ord] == texto }?.ord ?: continue
+        pares[ord] = c
+    }
+    return pares
+}
+
+/**
+ * As correções de uma palavra com os números do dicionário de hoje, e com
+ * `ordAGuardar` livre para a correção dessa aceção. As que já não têm aceção
+ * guardam-se na mesma, num número que não estorve.
+ */
+internal fun realinharCorrecoes(
+    correcoes: List<CorrecaoGuardada>,
+    acecoes: List<Acecao>,
+    ordAGuardar: Int,
+): List<CorrecaoGuardada> {
+    val ordDe = emparelharCorrecoes(correcoes, acecoes).entries.associate { (ord, c) -> c to ord }
+    val usados = (ordDe.values + ordAGuardar).toMutableSet()
+    var livre = (correcoes.map { it.acecaoOrd } + acecoes.map { it.ord } + ordAGuardar).max() + 1
+    return correcoes.map { c ->
+        when (val ord = ordDe[c]) {
+            null -> if (usados.add(c.acecaoOrd)) c else c.copy(acecaoOrd = livre++)
+            else -> c.copy(acecaoOrd = ord)
+        }
+    }
+}
+
+/**
+ * Uma correção de uma cópia, pronta a juntar às daqui; nula se a mesma
+ * definição já tem uma. O número pode já ser de outra aceção (cópia feita com
+ * outro dicionário): aí leva um livre, em vez de se perder.
+ */
+internal fun correcaoAJuntar(daqui: List<CorrecaoGuardada>, daCopia: CorrecaoGuardada): CorrecaoGuardada? {
+    val texto = Texto.normalizar(daCopia.acecaoTexto)
+    val mesmoNumero = daqui.any { it.acecaoOrd == daCopia.acecaoOrd }
+    return when {
+        texto.isEmpty() -> daCopia.takeUnless { mesmoNumero }
+        daqui.any { Texto.normalizar(it.acecaoTexto) == texto } -> null
+        mesmoNumero -> daCopia.copy(acecaoOrd = daqui.maxOf { it.acecaoOrd } + 1)
+        else -> daCopia
+    }
+}
+
 @Dao
 interface CorrecoesDao {
     @Query("SELECT * FROM correcoes WHERE lemma = :lemma AND lingua = :lingua ORDER BY acecao_ord")
     fun daPalavra(lemma: String, lingua: String): Flow<List<CorrecaoGuardada>>
+
+    @Query("SELECT * FROM correcoes WHERE lemma = :lemma AND lingua = :lingua ORDER BY acecao_ord")
+    suspend fun daPalavraAgora(lemma: String, lingua: String): List<CorrecaoGuardada>
+
+    @Query("DELETE FROM correcoes WHERE lemma = :lemma AND lingua = :lingua")
+    suspend fun apagarDaPalavra(lemma: String, lingua: String)
 
     @Query("SELECT * FROM correcoes WHERE enviada_em IS NULL ORDER BY criada_em")
     suspend fun porEnviar(): List<CorrecaoGuardada>

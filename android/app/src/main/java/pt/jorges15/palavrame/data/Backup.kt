@@ -213,12 +213,15 @@ object Backup {
 
             // As correções juntam-se como as palavras: a que já existe aqui
             // (a mesma aceção da mesma palavra) fica como está.
-            conteudo.correcoes.forEach { db.correcoes().inserirSeNova(it.copy(id = 0)) }
+            conteudo.correcoes.forEach { c ->
+                val daqui = db.correcoes().daPalavraAgora(c.lemma, c.lingua)
+                correcaoAJuntar(daqui, c)?.let { db.correcoes().inserirSeNova(it.copy(id = 0)) }
+            }
             }
 
             Resultado.Feito(novas, jaExistiam)
         } catch (e: Exception) {
-            Resultado.Erro(e.message ?: "Falhou a importação.")
+            Resultado.Erro(e.message ?: context.getString(R.string.bk_falhou_import))
         }
     }
 

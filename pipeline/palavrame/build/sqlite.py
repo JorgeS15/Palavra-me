@@ -259,7 +259,7 @@ def _write_entries(
             conn.execute(
                 "INSERT INTO examples (id, sense_id, lemma_id, sentence, source_id,"
                 " source_ref, variant, generated) VALUES (?,?,?,?,?,?,?,?)",
-                (example_id, sense_by_ord.get(example.sense_ord or -1), lemma_id,
+                (example_id, sense_by_ord.get(example.sense_ord), lemma_id,
                  example.sentence, source_ids.get(example.source, unknown_id),
                  example.source_ref, example.variant,
                  1 if example.generated else 0),

@@ -189,6 +189,7 @@ def _entries_from_wiktextract(data: dict, slug: str) -> list[SourceEntry]:
         # palavra fica; o leitor é que fica avisado da variante/registo.
         rotulos = _rotulos_de_uso(sense.get("tags") or [], sense.get("raw_tags") or [])
         topicos = [t for t in (sense.get("topics") or []) if t]
+        antes = ord_
         glosses = sense.get("glosses") or sense.get("raw_glosses") or []
         for gloss in glosses:
             text = clean_definition(gloss or "")
@@ -216,7 +217,8 @@ def _entries_from_wiktextract(data: dict, slug: str) -> list[SourceEntry]:
                         source=slug,
                         source_ref=f"pt.wiktionary.org/wiki/{lemma}",
                         variant="unknown",
-                        sense_ord=ord_ or None,
+                        # Sem glosa aproveitável, não há aceção a que o ligar.
+                        sense_ord=ord_ if ord_ > antes else None,
                     )
                 )
 

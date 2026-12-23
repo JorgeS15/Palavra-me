@@ -420,6 +420,7 @@
     <string name="jogo_rever_mais">Rever mais</string>
     <string name="bk_nao_escrevi">Não consegui escrever no ficheiro.</string>
     <string name="bk_falhou_export">Falhou a exportação.</string>
+    <string name="bk_falhou_import">Falhou a importação.</string>
     <string name="bk_nao_li">Não consegui ler o ficheiro.</string>
     <string name="bk_nao_e_copia">Isto não parece uma cópia do Palavra-me.</string>
 

@@ -88,7 +88,8 @@ fun EcraColecao(
         if (indice >= 0) estadoLista.scrollToItem(indice)
         aoUsarLivroInicial()
     }
-    var aEditar by remember { mutableStateOf<PalavraGuardada?>(null) }
+    // O id, em `rememberSaveable`: a folha aberta sobrevive a rodar o telemóvel.
+    var aEditar by rememberSaveable { mutableStateOf<Long?>(null) }
     val livros by vm.livrosUsados.collectAsState(initial = emptyList())
     val livrosCompletos by vm.livros.collectAsState()
     val focus = LocalFocusManager.current
@@ -118,7 +119,7 @@ fun EcraColecao(
     var aPartilhar by remember { mutableStateOf<DadosPartilha?>(null) }
     aPartilhar?.let { DialogoPartilhar(it, aoFechar = { aPartilhar = null }) }
 
-    aEditar?.let { palavra ->
+    aEditar?.let { id -> palavras.firstOrNull { it.id == id } }?.let { palavra ->
         FolhaRegistar(
             lemma = palavra.lemma,
             livrosAnteriores = livros,
@@ -286,7 +287,7 @@ fun EcraColecao(
                                     desenvolvedor = desenvolvedor,
                                     mostrarLivro = !agruparPorLivro,
                                     aoProcurar = { aoAbrirPalavra(p.chave) },
-                                    aoEditar = { aEditar = p },
+                                    aoEditar = { aEditar = p.id },
                                     aoApagar = { esquecerComAnular(p) },
                                     aoPartilhar = {
                                         ambito.launch {

@@ -77,6 +77,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (SourceUnavailable, OfflineError) as exc:
         print(f"\n  Fonte indisponível: {exc}\n", file=sys.stderr)
         return 2
+    except FonteFalhou as exc:
+        print(f"\n  A build parou, a fonte falhou: {exc}\n", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         print("\n  Interrompido.", file=sys.stderr)
         return 130
@@ -240,6 +243,10 @@ def cmd_fetch(args) -> int:
     return 0 if failures == 0 else 1
 
 
+class FonteFalhou(RuntimeError):
+    """Uma fonte rebentou a meio: não se constrói uma base com metade dela."""
+
+
 def _parse_source(slug, cache, lemmas):
     """Corre o parse de uma fonte com o relato de erros padrão do pipeline."""
     source = build_source(slug, cache)
@@ -249,8 +256,7 @@ def _parse_source(slug, cache, lemmas):
         print(f"  {slug:<20} indisponível — {exc}")
         return source, None
     except Exception as exc:
-        print(f"  {slug:<20} erro: {type(exc).__name__}: {exc}")
-        return source, None
+        raise FonteFalhou(f"{slug}: {type(exc).__name__}: {exc}") from exc
     print(f"  {slug:<20} {len(produced)} entradas")
     return source, produced
 
@@ -276,8 +282,9 @@ def _stream_source(slug, cache, lemmas, consumir):
         print(f"  {slug:<20} indisponível — {exc}")
         return source, 0
     except Exception as exc:
-        print(f"  {slug:<20} erro: {type(exc).__name__}: {exc}")
-        return source, 0
+        raise FonteFalhou(
+            f"{slug}, ao fim de {contador[0]} entradas: {type(exc).__name__}: {exc}"
+        ) from exc
     print(f"  {slug:<20} {contador[0]} entradas")
     return source, contador[0]
 
@@ -617,6 +624,12 @@ def cmd_empacotar(args) -> int:
         print(f"  Não existe: {origem}", file=sys.stderr)
         return 2
 
+    da_base = _lingua_da_base(origem)
+    if da_base != args.lingua:
+        print(f"  {origem} é um dicionário de `{da_base}`, e pediu-se `{args.lingua}`. "
+              f"Corre com --lingua {da_base}.", file=sys.stderr)
+        return 2
+
     destino_dir = Path(args.destino)
     destino_dir.mkdir(parents=True, exist_ok=True)
     # O dicionário de inglês vai ao lado, com o sufixo da língua; o português
@@ -750,12 +763,32 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _lingua_da_base(db: Path) -> str:
+    """A língua escrita na própria base; a portuguesa não a declara."""
+    import sqlite3
+    from .build.sqlite import readonly_uri
+
+    conn = sqlite3.connect(readonly_uri(db), uri=True)
+    try:
+        linha = conn.execute("SELECT value FROM meta WHERE key = 'lingua'").fetchone()
+    finally:
+        conn.close()
+    return linha[0] if linha else "pt"
+
+
 def cmd_validar(args) -> int:
     from .sources.curadoria import FICHEIRO as CURADORIA_CSV, lemas_acrescentados
 
+    db = Path(args.db)
+    if not db.exists():
+        print(f"  Não existe: {db}", file=sys.stderr)
+        return 2
+    # Cada língua tem as suas fontes; a curadoria só existe em português.
+    lingua = _lingua_da_base(db)
     report = validate_database(
-        Path(args.db), all_infos(), distribution=args.distribuicao,
-        acrescentos=lemas_acrescentados(default_paths().seeds / CURADORIA_CSV),
+        db, all_infos(lingua), distribution=args.distribuicao,
+        acrescentos=(lemas_acrescentados(default_paths().seeds / CURADORIA_CSV)
+                     if lingua == "pt" else ()),
     )
     print()
     print(report.render())

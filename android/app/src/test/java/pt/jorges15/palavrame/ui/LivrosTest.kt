@@ -208,4 +208,18 @@ class LivrosTest {
         assertNull(periodoDaLeituraAcabada(t, leitura(1, dia(2026, 6, 2)), zona))
         assertNull(periodoDaLeituraAcabada(t, null, zona))
     }
+
+    @Test
+    fun `a pagina segue o livro quando muda de titulo`() {
+        val antes = mapOf("Os Maias" to livro())
+        val novo = LivroCompleto(ficha.copy(titulo = "Os Maias (1888)"), emptyList())
+        val depois = mapOf(novo.titulo to novo)
+        // O título novo ainda não chegou, ou chegou antes de o ecrã o saber.
+        assertEquals(1L, livroAberto(antes, "Os Maias (1888)", 1)?.ficha?.id)
+        assertEquals(1L, livroAberto(depois, "Os Maias", 1)?.ficha?.id)
+        // Acabado de criar, ou apagado: não abre outro no lugar dele.
+        assertNull(livroAberto(antes, "A Relíquia", null))
+        assertNull(livroAberto(antes, "A Relíquia", 2))
+        assertNull(livroAberto(antes, null, 1))
+    }
 }

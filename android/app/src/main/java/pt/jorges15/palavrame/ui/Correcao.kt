@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +21,7 @@ import pt.jorges15.palavrame.BuildConfig
 import pt.jorges15.palavrame.PalavrameApp
 import pt.jorges15.palavrame.data.Acecao
 import pt.jorges15.palavrame.data.CorrecaoGuardada
+import pt.jorges15.palavrame.data.emparelharCorrecoes
 import pt.jorges15.palavrame.ui.theme.Cores
 import pt.jorges15.palavrame.ui.theme.Estilo
 
@@ -97,17 +99,19 @@ internal fun DialogoSugerir(
     /** A aceção a abrir já escolhida (tocar numa correção tua); nula = a primeira. */
     acecaoInicial: Int? = null,
 ) {
-    fun corrigidaDe(a: Acecao) = correcoes.firstOrNull { it.acecaoOrd == a.ord }?.texto
+    val porAcecao = remember(correcoes, acecoes) { emparelharCorrecoes(correcoes, acecoes) }
+    fun corrigidaDe(a: Acecao) = porAcecao[a.ord]?.texto
     fun existenteDe(i: Int): String? =
         if (i >= acecoes.size) significadoProprio else corrigidaDe(acecoes[i])
     // O índice a seguir às aceções é "Falta um sentido". Sem aceções, é o único.
-    var escolhida by remember(lemma) {
+    // `rememberSaveable`: rodar o telemóvel não pode apagar o que se escreveu.
+    var escolhida by rememberSaveable(lemma) {
         mutableStateOf(
             acecaoInicial?.let { ord -> acecoes.indexOfFirst { it.ord == ord }.takeIf { it >= 0 } }
                 ?: if (significadoProprio != null || acecoes.isEmpty()) acecoes.size else 0
         )
     }
-    var texto by remember(lemma) { mutableStateOf(existenteDe(escolhida).orEmpty()) }
+    var texto by rememberSaveable(lemma) { mutableStateOf(existenteDe(escolhida).orEmpty()) }
     val acrescentar = escolhida >= acecoes.size
     fun escolher(i: Int) {
         // Mudar de opção traz o que já lá estava escrito, se alguma coisa.

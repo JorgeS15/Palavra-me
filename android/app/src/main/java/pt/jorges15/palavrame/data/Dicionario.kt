@@ -504,7 +504,7 @@ class Dicionario private constructor(private val db: SQLiteDatabase) {
             FROM examples e JOIN sources src ON src.id = e.source_id
             WHERE e.lemma_id = ?
             ORDER BY e.generated, (e.variant <> 'pt-PT'), LENGTH(e.sentence)
-            LIMIT 40
+            LIMIT 200
         """
         return db.rawQuery(sql, arrayOf(lemmaId.toString())).use { c ->
             buildList {

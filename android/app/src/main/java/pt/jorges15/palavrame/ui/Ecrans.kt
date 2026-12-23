@@ -155,7 +155,9 @@ fun EcraPesquisa(
                     val a = escrito.acecao
                     val classe = (a.pos ?: entrada?.pos)
                         ?.takeIf { it.isNotBlank() && it != "desconhecido" }?.let { rotuloPos(it, linguaApp) }
-                    val c = vm.guardarCorrecao(lemma, lingua, a, classe, escrito.texto)
+                    val c = vm.guardarCorrecao(
+                        lemma, lingua, a, entrada?.acecoes.orEmpty(), classe, escrito.texto,
+                    )
                     if (c == null) estadoSnackbar.showSnackbar(tx.s(R.string.pes_apagaste_correcao))
                     else oferecerEnvio(tx.s(R.string.pes_correcao_guardada), emptyList(), listOf(c))
                 }
@@ -268,10 +270,13 @@ fun EcraPesquisa(
                         significadoProprio = guardada?.significado,
                         jaGuardada = guardada != null,
                         aoRegistar = {
-                            lemaARegistar = termo
+                            // A que já está na coleção, se só muda a maiúscula.
+                            lemaARegistar = guardada?.lemma ?: termo
                             pedirSignificadoNoRegisto = true
                         },
-                        aoGuardarEscrito = { guardarEscrito(termo, estado.lingua, null, it) },
+                        aoGuardarEscrito = {
+                            guardarEscrito(guardada?.lemma ?: termo, estado.lingua, null, it)
+                        },
                     )
                 }
 
@@ -938,8 +943,11 @@ private fun VistaEntrada(
 ) {
     val significadoProprio = guardada?.significado?.takeIf { it.isNotBlank() }
     // Aberto: o diálogo de sugerir, já na aceção dada (nula = a escolha normal).
-    var aCorrigir by remember(entrada.lemmaId) { mutableStateOf(false) }
-    var acecaoACorrigir by remember(entrada.lemmaId) { mutableStateOf<Int?>(null) }
+    var aCorrigir by rememberSaveable(entrada.lemmaId) { mutableStateOf(false) }
+    var acecaoACorrigir by rememberSaveable(entrada.lemmaId) { mutableStateOf<Int?>(null) }
+    val correcaoPorAcecao = remember(correcoes, entrada) {
+        emparelharCorrecoes(correcoes, entrada.acecoes)
+    }
     if (aCorrigir) {
         DialogoSugerir(
             lemma = entrada.lemma,
@@ -1118,7 +1126,7 @@ private fun VistaEntrada(
                             CaixaExemplo(it, desenvolvedor)
                         }
                         // A correção que a pessoa fez a esta aceção (1.30).
-                        correcoes.firstOrNull { it.acecaoOrd == acecao.ord }?.let { c ->
+                        correcaoPorAcecao[acecao.ord]?.let { c ->
                             Spacer(Modifier.height(10.dp))
                             CaixaCorrecao(c) { acecaoACorrigir = acecao.ord; aCorrigir = true }
                         }
@@ -1459,7 +1467,7 @@ private fun NaoEncontrada(
     /** Guarda o que se escreveu em "Acrescentar um significado" (1.30). */
     aoGuardarEscrito: (Escrito) -> Unit = {},
 ) {
-    var aSugerir by remember(termo) { mutableStateOf(false) }
+    var aSugerir by rememberSaveable(termo) { mutableStateOf(false) }
     if (aSugerir) {
         DialogoSugerir(
             lemma = termo,

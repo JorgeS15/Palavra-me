@@ -168,6 +168,12 @@ def _check_contents(conn: sqlite3.Connection, report: ValidationReport) -> None:
             f"{no_example} de {senses} ({100 * no_example / senses:.0f}%)",
         )
 
+    # Numeradas de 0, a app mostrava "0." e a build perdia os exemplos.
+    do_zero = conn.execute("SELECT COUNT(*) FROM senses WHERE ord < 1").fetchone()[0]
+    if do_zero:
+        report.add("número das aceções", "erro",
+                   f"{do_zero} aceções com número abaixo de 1")
+
     empty = conn.execute(
         "SELECT COUNT(*) FROM senses WHERE TRIM(definition) = ''"
     ).fetchone()[0]

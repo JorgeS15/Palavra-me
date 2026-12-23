@@ -662,3 +662,57 @@ def test_vide_e_ver_iguais_ficam_so_uma():
                   senses=[Sense("Vide ioga", "dicionario_aberto")])
     s = _com_destino(ioga, yoga, yoga2)["yoga"].senses
     assert [x.definition for x in s] == ["Ver ioga"]
+
+
+def _definicao_do_exemplo(e, frase):
+    ex = next(x for x in e.examples if x.sentence == frase)
+    return next((s.definition for s in e.senses if s.ord == ex.sense_ord), None)
+
+
+def test_exemplo_segue_a_acecao_ao_juntar_classes():
+    """O Wikcionário numera cada classe a partir de 1; no lema fundido o verbo
+    vem depois, e o exemplo dele ia parar ao adjetivo ("balear")."""
+    entries = [
+        entry("balear", "wikcionario", pos="adjetivo",
+              senses=[Sense("Relativo às Ilhas Baleares", "wikcionario", ord=1)]),
+        entry("balear", "wikcionario", pos="verbo",
+              senses=[Sense("Causar ferimento por bala", "wikcionario", ord=1),
+                      Sense("Relativo às Ilhas Baleares.", "wikcionario", ord=2)],
+              examples=[Example("Três civis foram baleados.", "wikcionario", sense_ord=1),
+                        Example("O arquipélago balear é turístico.", "wikcionario", sense_ord=2)]),
+    ]
+    e = merge_entries(entries, strict_backbone=False).entries[0]
+    assert _definicao_do_exemplo(e, "Três civis foram baleados.") == "Causar ferimento por bala"
+    # Aceção repetida: o exemplo fica na que já lá estava.
+    assert (_definicao_do_exemplo(e, "O arquipélago balear é turístico.")
+            == "Relativo às Ilhas Baleares")
+
+
+def test_exemplo_segue_a_acecao_ao_tirar_repetidas():
+    entries = [
+        entry("ioga", "wikcionario", senses=[Sense("Prática indiana.", "wikcionario", ord=1)]),
+        entry("yoga", "wikcionario",
+              senses=[Sense("Ver ioga.", "wikcionario", ord=1),
+                      Sense("Vide ioga.", "wikcionario", ord=2),
+                      Sense("Aula dessa prática.", "wikcionario", ord=3)],
+              examples=[Example("Fui à aula de yoga hoje.", "wikcionario", sense_ord=3)]),
+    ]
+    e = next(x for x in merge_entries(entries, strict_backbone=False).entries
+             if x.lemma == "yoga")
+    assert [s.ord for s in e.senses] == [1, 2]
+    assert _definicao_do_exemplo(e, "Fui à aula de yoga hoje.") == "Aula dessa prática."
+
+
+def test_fonte_que_rebenta_a_meio_para_a_build(monkeypatch):
+    import pytest
+
+    from palavrame import cli
+
+    class Rebenta:
+        def parse(self, _):
+            yield entry("a", "leipzig")
+            raise OSError("ficheiro cortado")
+
+    monkeypatch.setattr(cli, "build_source", lambda slug, cache: Rebenta())
+    with pytest.raises(cli.FonteFalhou, match="leipzig, ao fim de 1 entradas"):
+        cli._stream_source("leipzig", None, None, lambda it: list(it))

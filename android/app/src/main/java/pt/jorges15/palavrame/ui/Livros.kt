@@ -325,6 +325,18 @@ internal fun palavrasDoLivro(todas: List<PalavraGuardada>, titulo: String): List
 // --- o separador "Livros" ------------------------------------------------------------
 
 /**
+ * O livro da página aberta: pelo título ou, enquanto o título novo não chega
+ * (acabou de se mudar), pela ficha.
+ */
+internal fun livroAberto(
+    livros: Map<String, LivroCompleto>,
+    titulo: String?,
+    fichaId: Long?,
+): LivroCompleto? = titulo?.let { t ->
+    livros[t] ?: fichaId?.let { id -> livros.values.firstOrNull { it.ficha.id == id } }
+}
+
+/**
  * Os livros: "A ler", "Em pausa", "Lidos" por ano e "Outros livros" (os que
  * têm palavras mas nenhuma leitura marcada). Tocar abre a página do livro.
  */
@@ -343,15 +355,18 @@ fun EcraLivros(
     val carregadas by vm.colecao.collectAsState()
     val palavras = carregadas.orEmpty()
     var aberto by rememberSaveable { mutableStateOf<String?>(null) }
+    // A ficha do livro aberto, para o seguir quando muda de título.
+    var fichaAberta by rememberSaveable { mutableStateOf<Long?>(null) }
     var aCriar by remember { mutableStateOf(false) }
 
     LaunchedEffect(livroInicial) {
         if (livroInicial != null) {
             aberto = livroInicial.trim()
+            fichaAberta = null
             aoUsarLivroInicial()
         }
     }
-    val livroAberto = aberto?.let { livros[it] }
+    val livroAberto = livroAberto(livros, aberto, fichaAberta)
     // Só com a página à vista: um livro ainda sem ficha (acabado de registar)
     // não abre, e o "retroceder" não fica preso a uma página invisível.
     BackHandler(enabled = livroAberto != null) { aberto = null }
@@ -361,8 +376,14 @@ fun EcraLivros(
     LaunchedEffect(voltarALista) {
         if (voltarALista != toqueVisto) { toqueVisto = voltarALista; aberto = null }
     }
+    // Um livro acabado de criar demora um instante a chegar a `livros`: só se
+    // fecha o que já se viu e desapareceu (apagado).
     LaunchedEffect(aberto, livros) {
-        if (aberto != null && livros.isNotEmpty() && livros[aberto] == null) aberto = null
+        when {
+            aberto == null -> fichaAberta = null
+            livroAberto != null -> fichaAberta = livroAberto.ficha.id
+            fichaAberta != null && livros.isNotEmpty() -> aberto = null
+        }
     }
     // Acabar um livro e partilhar a imagem: daqui, para servirem tanto a
     // estante ("Acabei" no cartão) como a página do livro.

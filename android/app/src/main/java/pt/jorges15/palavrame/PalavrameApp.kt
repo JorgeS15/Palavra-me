@@ -2,8 +2,12 @@ package pt.jorges15.palavrame
 
 import android.app.Application
 import android.net.Uri
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import pt.jorges15.palavrame.data.Dicionario
 import pt.jorges15.palavrame.data.Lingua
 import pt.jorges15.palavrame.data.Preferencias
@@ -126,6 +130,18 @@ class PalavrameApp : Application() {
     /** As línguas com um dicionário no APK por instalar (o português primeiro). */
     fun linguasPorInstalar(): List<String> = Lingua.todas.filter { temDicionarioEmpacotado(it) }
 
+    // As instalações vivem na app e não no ecrã: rodar o telemóvel recria o
+    // ecrã, mas a cópia continua, e o ecrã novo espera por ela.
+    private val ambitoInstalacao = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // Uma de cada vez: duas cópias escreviam no mesmo ficheiro temporário.
+    private val umaInstalacao = Mutex()
+
+    private suspend fun instalarUmaDeCadaVez(
+        trabalho: () -> ResultadoImportacao,
+    ): ResultadoImportacao =
+        ambitoInstalacao.async { umaInstalacao.withLock { trabalho() } }.await()
+
     /**
      * Instala o dicionário que veio dentro do APK.
      *
@@ -135,13 +151,18 @@ class PalavrameApp : Application() {
      * SQLite precisa de um ficheiro real no sistema de ficheiros.
      */
     suspend fun instalarDicionarioEmpacotado(lingua: String = Lingua.PT): ResultadoImportacao =
-        withContext(Dispatchers.IO) {
+        instalarUmaDeCadaVez {
+            // Pode ter ficado pronto enquanto se esperava pela vez.
+            val pronto = dicionario(lingua)
+            if (pronto != null && !temDicionarioEmpacotado(lingua)) {
+                return@instalarUmaDeCadaVez ResultadoImportacao.Feito(pronto.versao.orEmpty(), lingua)
+            }
             val destino = ficheiroDe(lingua)
             val temporario = temporarioDe(destino)
             // Antes de copiar, ver se cabe. A cópia nova vive ao lado da
             // antiga até à troca, por isso é preciso o tamanho inteiro livre;
             // descobri-lo a meio, com o disco cheio, era pior para todos.
-            faltaDeEspaco(destino, lingua)?.let { return@withContext ResultadoImportacao.Erro(it) }
+            faltaDeEspaco(destino, lingua)?.let { return@instalarUmaDeCadaVez ResultadoImportacao.Erro(it) }
             try {
                 abrirAssetDicionario(lingua).use { entrada ->
                     temporario.outputStream().use { saida ->
@@ -216,12 +237,12 @@ class PalavrameApp : Application() {
      * continua boa. Vale a pena o cuidado num ficheiro de 200 MB.
      */
     suspend fun importarDicionario(origem: Uri): ResultadoImportacao =
-        withContext(Dispatchers.IO) {
+        instalarUmaDeCadaVez {
             val temporario = temporarioDe(File(ficheiroDicionario.parentFile, "importado.db"))
             try {
                 contentResolver.openInputStream(origem)?.use { entrada ->
                     temporario.outputStream().use { saida -> entrada.copyTo(saida, 1 shl 20) }
-                } ?: return@withContext ResultadoImportacao.Erro(
+                } ?: return@instalarUmaDeCadaVez ResultadoImportacao.Erro(
                     getString(R.string.inst_nao_abri_ficheiro)
                 )
 

@@ -269,7 +269,7 @@ def entradas_de(dados: dict) -> list[SourceEntry]:
         sentido = Sense(
             definition=definicao,
             source=fontes,
-            ord=len(principal.senses),
+            ord=len(principal.senses) + 1,   # a partir de 1, como no português
             domains=rotulos(raw),
             pos=pos_canonica,
             remete_para=alvos_alt[0] if alvos_alt and alvos_alt[0] != palavra else None,

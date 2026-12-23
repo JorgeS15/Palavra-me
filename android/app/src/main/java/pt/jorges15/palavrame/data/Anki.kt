@@ -379,7 +379,7 @@ object Anki {
             } ?: return@withContext Backup.Resultado.Erro(context.getString(pt.jorges15.palavrame.R.string.bk_nao_escrevi))
             Backup.Resultado.Feito(pacote.notas.size, palavras.size - pacote.notas.size)
         } catch (e: Exception) {
-            Backup.Resultado.Erro(e.message ?: "Falhou a exportação.")
+            Backup.Resultado.Erro(e.message ?: context.getString(pt.jorges15.palavrame.R.string.bk_falhou_export))
         } finally {
             apagarColecao(colecao)
         }

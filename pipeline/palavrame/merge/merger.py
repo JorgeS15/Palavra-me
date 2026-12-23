@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Iterable
 
 from ..config import (
@@ -100,18 +100,22 @@ def _uniformizar_remissao(definicao: str, resolvida: bool) -> str:
 
 def _tirar_aceções_repetidas(entry: MergedEntry) -> None:
     """Depois de uniformizar, "Vide ioga" e "Ver ioga" podem ficar iguais."""
-    vistas: set[str] = set()
+    vistas: dict[str, int] = {}     # texto -> número novo
+    novo_ord: dict[int, int] = {}   # número antigo -> número novo
     unicas = []
     for sense in entry.senses:
         chave = normalize(sense.definition)
-        if chave in vistas:
-            continue
-        vistas.add(chave)
-        unicas.append(sense)
+        if chave not in vistas:
+            unicas.append(sense)
+            vistas[chave] = len(unicas)
+        novo_ord[sense.ord] = vistas[chave]
     if len(unicas) != len(entry.senses):
         for i, sense in enumerate(unicas, start=1):
             sense.ord = i
         entry.senses[:] = unicas
+        # Os exemplos seguem a aceção, que mudou de número.
+        for example in entry.examples:
+            example.sense_ord = novo_ord.get(example.sense_ord)
 
 
 def _alvos_de_remissao(definicao: str) -> list[str]:
@@ -467,7 +471,7 @@ class Merger:
                 self.form_index_exact[form.form.lower()].add(key)
 
             _apply_pos(target, entry, self.conflicts)
-            _apply_senses(target, entry, self.conflicts)
+            novo_ord = _apply_senses(target, entry, self.conflicts)
             _apply_relations(target, entry)
             if entry.syllables and not target.syllables:
                 target.syllables = entry.syllables
@@ -475,9 +479,13 @@ class Merger:
                 if (target.frequency_rank is None
                         or entry.frequency_rank < target.frequency_rank):
                     target.frequency_rank = entry.frequency_rank
-            # Exemplos colados à própria entrada (Wikcionário, AMALIA).
+            # Exemplos colados à própria entrada (Wikcionário). O `sense_ord`
+            # deles é o número na fonte; no lema fundido a aceção tem outro.
             for example in entry.examples:
-                _add_example(target, example)
+                _add_example(
+                    target,
+                    replace(example, sense_ord=novo_ord.get(example.sense_ord)),
+                )
             if source not in target.contributors:
                 target.contributors.append(source)
 
@@ -725,20 +733,6 @@ def merge_entries(entries: Iterable[SourceEntry], strict_backbone: bool = True) 
 # --- passos individuais ----------------------------------------------------
 
 
-def _pick_backbone(by_source: dict[str, list[SourceEntry]]) -> str | None:
-    for slug in BACKBONE_SOURCES:
-        if by_source.get(slug):
-            return slug
-    return None
-
-
-def _source_order(by_source: dict[str, list[SourceEntry]]) -> list[str]:
-    """Fontes de aceções pela prioridade do plano, o resto a seguir."""
-    ordered = [s for s in SENSE_SOURCE_PRIORITY if s in by_source]
-    ordered += [s for s in by_source if s not in ordered]
-    return ordered
-
-
 def _classes(entry: MergedEntry) -> set[str]:
     """Todas as classes da palavra: a do lema e as das aceções."""
     out = {s.pos for s in entry.senses if s.pos}
@@ -793,20 +787,29 @@ def _apply_pos(target: MergedEntry, entry: SourceEntry, conflicts: ConflictRepor
         )
 
 
-def _apply_senses(target: MergedEntry, entry: SourceEntry, conflicts: ConflictReport) -> None:
+def _apply_senses(
+    target: MergedEntry, entry: SourceEntry, conflicts: ConflictReport
+) -> dict[int, int]:
+    """Junta as aceções e devolve {número na fonte: número no lema fundido}.
+
+    O Wikcionário dá uma entrada por classe, cada uma a numerar de 1: sem este
+    mapa, o exemplo de "balear" (verbo) ficava preso à 1.ª aceção do lema,
+    "Relativo às Ilhas Baleares". Uma aceção que não entra não está no mapa.
+    """
+    novo_ord: dict[int, int] = {}
     # Fontes de preenchimento só falam quando mais ninguém falou. Ver
     # FILL_ONLY_SOURCES no `config`: as glosas do wordnet são tradução
     # automática e não podem encostar-se a uma definição de lexicógrafo.
     if entry.source in FILL_ONLY_SOURCES and target.senses:
-        return
+        return novo_ord
     # Nem a nomes próprios e siglas: o alinhamento do wordnet liga-os a outras
     # coisas ("SNS: carcinoma do fígado", "Intel: uma capa de chuva
     # impermeável"). Um nome sem definição é melhor do que um disparate.
     if entry.source in FILL_ONLY_SOURCES and target.lemma[:1].isupper():
-        return
+        return novo_ord
 
     existing = {(s.source, normalize(s.definition)) for s in target.senses}
-    seen_text = {normalize(s.definition) for s in target.senses}
+    seen_text = {normalize(s.definition): s.ord for s in target.senses}
     for sense in entry.senses:
         text = normalize(sense.definition)
         if not text:
@@ -816,6 +819,8 @@ def _apply_senses(target: MergedEntry, entry: SourceEntry, conflicts: ConflictRe
         rem = _REMISSAO.match(sense.definition)
         if rem and normalize(rem.group(1)) == target.normalized:
             continue
+        if text in seen_text:
+            novo_ord[sense.ord] = seen_text[text]
         if (sense.source, text) in existing:
             continue
         if text in seen_text:
@@ -842,7 +847,9 @@ def _apply_senses(target: MergedEntry, entry: SourceEntry, conflicts: ConflictRe
             )
         )
         existing.add((sense.source, text))
-        seen_text.add(text)
+        seen_text[text] = target.senses[-1].ord
+        novo_ord[sense.ord] = target.senses[-1].ord
+    return novo_ord
 
 
 def _apply_relations(target: MergedEntry, entry: SourceEntry) -> None:

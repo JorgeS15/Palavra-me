@@ -85,9 +85,44 @@ def test_classe_com_mais_acecoes_vai_a_frente(cache):
     lead = _fundido(cache)["lead"]
     assert lead.pos == "verbo"
     assert lead.senses[0].definition == "To guide."
-    assert [s.ord for s in lead.senses] == [0, 1, 2, 3]
+    assert [s.ord for s in lead.senses] == [1, 2, 3, 4]
 
 
 def test_sinonimos_da_acecao_antes_do_tesauro(cache):
     dog = _fundido(cache)["dog"]
     assert [r.target for r in dog.relations] == ["hound", "cur"]
+
+
+def test_exemplos_ficam_na_sua_acecao_ate_a_base(cache, tmp_path):
+    """Os da 1.ª aceção perdiam a ligação ao escrever a base (`0 or -1`)."""
+    import sqlite3
+
+    from palavrame.build import build_database
+
+    entradas = list(_fundido(cache).values())
+    db = tmp_path / "en.db"
+    build_database(db, entradas, all_infos("en"), db_version="en-t",
+                   extra_meta={"lingua": "en"})
+    conn = sqlite3.connect(db)
+    try:
+        assert conn.execute("SELECT MIN(ord) FROM senses").fetchone()[0] == 1
+        assert conn.execute(
+            "SELECT s.ord FROM examples e JOIN lemmas l ON l.id = e.lemma_id"
+            " LEFT JOIN senses s ON s.id = e.sense_id WHERE l.lemma = 'wistful'"
+        ).fetchall() == [(1,)]
+    finally:
+        conn.close()
+
+
+def test_validar_e_empacotar_leem_a_lingua_da_base(cache, tmp_path, capsys):
+    from palavrame.build import build_database
+    from palavrame.cli import main
+
+    db = tmp_path / "en.db"
+    build_database(db, list(_fundido(cache).values()), all_infos("en"),
+                   db_version="en-t", extra_meta={"lingua": "en"})
+    assert main(["validar", "--db", str(db), "--distribuicao"]) == 0
+    assert "APROVADA" in capsys.readouterr().out
+    # Um dicionário inglês não pode ir para o lugar do português.
+    assert main(["empacotar", "--db", str(db), "--destino", str(tmp_path / "a")]) == 2
+    assert not (tmp_path / "a").exists()

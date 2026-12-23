@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.room.withTransaction
+import pt.jorges15.palavrame.data.Acecao
 import pt.jorges15.palavrame.data.Candidato
 import pt.jorges15.palavrame.data.CorrecaoGuardada
 import pt.jorges15.palavrame.data.Dicionario
@@ -31,6 +33,7 @@ import pt.jorges15.palavrame.data.juntarLivros
 import pt.jorges15.palavrame.data.livrosCompletos
 import pt.jorges15.palavrame.data.marcarPagina
 import pt.jorges15.palavrame.data.pararLivro
+import pt.jorges15.palavrame.data.realinharCorrecoes
 import pt.jorges15.palavrame.data.PalavraGuardada
 import pt.jorges15.palavrame.data.Parecida
 import pt.jorges15.palavrame.data.Sugestao
@@ -194,6 +197,7 @@ class PesquisaViewModel(
      */
     fun escolherLingua(lingua: String) {
         if (lingua == _estado.value.lingua || lingua !in linguas) return
+        cancelarEmCurso()
         val antes = _estado.value
         historico.mudarLingua(lingua)
         _estado.value = antes.copy(lingua = lingua, existeNaOutra = null, entrada = null, candidatos = emptyList())
@@ -259,7 +263,23 @@ class PesquisaViewModel(
     /** O trabalho da tecla anterior: cancela-se quando se escreve outra. */
     private var aEscrever: Job? = null
 
+    /**
+     * A pesquisa (ou a palavra a abrir) em curso. Só há uma, e o que se faz a
+     * seguir cancela-a: senão, uma pesquisa lenta chegava depois e tapava o que
+     * entretanto se tinha escrito ou aberto.
+     */
+    private var aProcurar: Job? = null
+
+    private fun cancelarEmCurso() {
+        aEscrever?.cancel()
+        aProcurar?.cancel()
+    }
+
     fun escrever(texto: String) {
+        // O teclado pode repetir o mesmo texto ao fechar, já com a pesquisa a
+        // correr: isso não é escrever.
+        if (texto == _estado.value.texto && aProcurar?.isActive == true) return
+        cancelarEmCurso()
         // Escrever é começar uma pesquisa nova: a palavra que estava aberta (e
         // a lista de candidatos) sai da frente, senão tapava as sugestões — o
         // ecrã dá prioridade à entrada aberta, e nem a lista de começos nem o
@@ -272,10 +292,10 @@ class PesquisaViewModel(
         )
         if (antes.entrada != null) historico.guardar(antes, novo)
         _estado.value = novo
-        aEscrever?.cancel()
+        val lingua = novo.lingua
         aEscrever = viewModelScope.launch {
             val sugestoes = withContext(Dispatchers.IO) {
-                dicionario?.sugerir(texto).orEmpty()
+                obterDicionario(lingua)?.sugerir(texto).orEmpty()
             }
             if (_estado.value.texto != texto) return@launch
             _estado.value = _estado.value.copy(sugestoes = sugestoes)
@@ -288,7 +308,7 @@ class PesquisaViewModel(
             if (sugestoes.isNotEmpty() || Texto.normalizar(texto).length < 4) return@launch
             delay(350)
             val parecidas = withContext(Dispatchers.IO) {
-                val d = dicionario ?: return@withContext emptyList()
+                val d = obterDicionario(lingua) ?: return@withContext emptyList()
                 if (d.procurar(texto).isNotEmpty()) emptyList() else d.parecidasComDefinicao(texto)
             }
             if (_estado.value.texto == texto && !_estado.value.procurou) {
@@ -304,7 +324,8 @@ class PesquisaViewModel(
      */
     fun procurarComContexto(palavra: String, frase: String) {
         _fraseSugerida.value = frase
-        viewModelScope.launch {
+        cancelarEmCurso()
+        aProcurar = viewModelScope.launch {
             // Uma seleção curta pode ser ela própria uma locução ("de facto",
             // "a fim de"). Se for, procura-se a expressão inteira; senão, a
             // palavra principal, como antes.
@@ -336,24 +357,26 @@ class PesquisaViewModel(
         guardar: Boolean = true,
         depois: () -> Unit = {},
     ) {
-        aEscrever?.cancel()   // a pesquisa substitui as sugestões da escrita
-        viewModelScope.launch {
+        cancelarEmCurso()   // substitui as sugestões da escrita e a pesquisa anterior
+        // A língua fica a do início: os `lemmaId` só valem no dicionário deles.
+        val lingua = _estado.value.lingua
+        aProcurar = viewModelScope.launch {
             val candidatos = withContext(Dispatchers.IO) {
-                dicionario?.procurar(texto).orEmpty()
+                obterDicionario(lingua)?.procurar(texto).orEmpty()
             }
             // Um candidato só: abre-se logo a entrada, que é o caso comum.
             val entrada = if (candidatos.size == 1) {
-                withContext(Dispatchers.IO) { dicionario?.entrada(candidatos[0].lemmaId) }
+                withContext(Dispatchers.IO) { obterDicionario(lingua)?.entrada(candidatos[0].lemmaId) }
             } else null
             // Nada encontrado: palavras parecidas, para o caso de ser um erro
             // de escrita, antes de oferecer registá-la como nova.
             val parecidas = if (candidatos.isEmpty()) {
-                withContext(Dispatchers.IO) { dicionario?.parecidasComDefinicao(texto).orEmpty() }
+                withContext(Dispatchers.IO) { obterDicionario(lingua)?.parecidasComDefinicao(texto).orEmpty() }
             } else emptyList()
             // E se estiver no outro dicionário? Quem procura "wistful" com o
             // português escolhido não deve ficar só com "não encontrada".
             val existeNaOutra = if (candidatos.isEmpty()) {
-                val outra = Lingua.outra(_estado.value.lingua)
+                val outra = Lingua.outra(lingua)
                 withContext(Dispatchers.IO) {
                     outra.takeIf { it in linguas && obterDicionario(it)?.procurar(texto).orEmpty().isNotEmpty() }
                 }
@@ -367,6 +390,7 @@ class PesquisaViewModel(
                 entrada = entrada,
                 procurou = true,
                 parecidas = parecidas,
+                lingua = lingua,
                 existeNaOutra = existeNaOutra,
             )
             if (guardar) historico.guardar(antes, novo)
@@ -384,6 +408,7 @@ class PesquisaViewModel(
      */
     fun procurarGuardada(chave: String, depois: () -> Unit = {}) {
         val l = linguaDaChave(chave)
+        cancelarEmCurso()
         historico.limpar()
         if (l in linguas && l != _estado.value.lingua) {
             _estado.value = _estado.value.copy(lingua = l, entrada = null, candidatos = emptyList())
@@ -392,8 +417,11 @@ class PesquisaViewModel(
     }
 
     fun abrir(candidato: Candidato) {
-        viewModelScope.launch {
-            val entrada = withContext(Dispatchers.IO) { dicionario?.entrada(candidato.lemmaId) }
+        cancelarEmCurso()
+        val lingua = _estado.value.lingua
+        aProcurar = viewModelScope.launch {
+            val entrada = withContext(Dispatchers.IO) { obterDicionario(lingua)?.entrada(candidato.lemmaId) }
+                ?: return@launch
             val antes = _estado.value
             val novo = antes.copy(entrada = entrada)
             historico.guardar(antes, novo)
@@ -407,8 +435,8 @@ class PesquisaViewModel(
      * histórico está vazio, e aí é o ecrã que decide para onde se vai.
      */
     fun voltar(): Boolean {
+        cancelarEmCurso()
         val anterior = historico.voltar() ?: return false
-        aEscrever?.cancel()
         _estado.value = anterior
         // As sugestões podiam não ter chegado quando se saiu dali: refazem-se.
         if (anterior.aMeioDeEscrever) escrever(anterior.texto)
@@ -417,7 +445,7 @@ class PesquisaViewModel(
 
     /** Limpa a pesquisa e volta ao ecrã vazio. */
     fun limpar() {
-        aEscrever?.cancel()
+        cancelarEmCurso()
         historico.limpar()
         _fraseSugerida.value = null
         // A língua escolhida fica: limpar a pesquisa não é mudar de livro.
@@ -442,14 +470,24 @@ class PesquisaViewModel(
     suspend fun guardarCorrecao(
         lemma: String,
         lingua: String,
-        acecao: pt.jorges15.palavrame.data.Acecao,
+        acecao: Acecao,
+        /** Todas as aceções da palavra, para acertar os números das outras correções. */
+        acecoes: List<Acecao>,
         classe: String?,
         texto: String?,
-    ): CorrecaoGuardada? = withContext(Dispatchers.IO) {
+    ): CorrecaoGuardada? = utilizador.withTransaction {
         val dao = utilizador.correcoes()
+        // Primeiro acertam-se os números com o dicionário de hoje: guardar por
+        // número, com os de antes, apagava a correção de outra aceção.
+        val antes = dao.daPalavraAgora(lemma, lingua)
+        val certas = realinharCorrecoes(antes, acecoes, acecao.ord)
+        if (certas != antes) {
+            dao.apagarDaPalavra(lemma, lingua)
+            certas.forEach { dao.guardar(it) }
+        }
         if (texto == null) {
             dao.apagar(lemma, lingua, acecao.ord)
-            return@withContext null
+            return@withTransaction null
         }
         val c = CorrecaoGuardada(
             id = dao.da(lemma, lingua, acecao.ord)?.id ?: 0,
